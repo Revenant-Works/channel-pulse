@@ -857,7 +857,7 @@ async function pollJobs() {
     const anyFinished = state.jobs.some(j => j.status !== 'running' && previous.get(j.id) === 'running');
     if (completedWatched || anyFinished) loadAll();
   } catch (err) {
-    // Keep polling quietly; a transient local-server restart should not spam the user.
+    // Local server restarts are normal here; keep polling without noisy errors.
   }
 }
 

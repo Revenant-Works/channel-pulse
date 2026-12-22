@@ -13,7 +13,7 @@ DB_PATH = DATA_DIR / "tracker.db"
 
 
 class TrackerConnection(sqlite3.Connection):
-    """SQLite connection whose context manager also closes the connection."""
+    """Connection subclass that really closes itself on context exit."""
 
     def __exit__(self, exc_type, exc_value, traceback):
         try:
@@ -31,6 +31,7 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=30, factory=TrackerConnection)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # Sync writes and UI reads overlap in the desktop app, so keep SQLite in WAL mode.
     conn.execute("PRAGMA journal_mode = WAL")
     return conn
 
@@ -623,7 +624,7 @@ def set_video_local_clip(video_id: int, local_clip_id: str, format_label: str | 
 
 
 def mark_stale_jobs() -> None:
-    # If the app was killed mid-sync, avoid showing jobs as running forever.
+    # A killed app should not leave jobs looking like they are still running.
     with connect() as conn:
         conn.execute(
             "UPDATE sync_jobs SET status='interrupted', finished_at=COALESCE(finished_at,?), "

@@ -56,7 +56,7 @@ def normalize_space(text: str | None) -> str:
 
 
 def infer_format(clip_id: str | None, source_key: str | None = None) -> str | None:
-    """Generic fallback labels. User-specific matching belongs in configurable format rules."""
+    """Broad fallback labels; creator-specific matching lives in user format rules."""
     value = (clip_id or "").lower()
     if value.startswith("story_"):
         return "Original story"

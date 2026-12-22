@@ -20,6 +20,7 @@ def main() -> int:
     except ImportError as exc:
         raise SystemExit(f"Missing build dependency: {exc.name}. Install with: pip install -r requirements-build.txt")
 
+    # PyInstaller expects "source<os.pathsep>dest" for bundled data.
     add_static = f"static{os.pathsep}static"
     args = [
         sys.executable,

@@ -65,8 +65,7 @@ def detect_platform(value: str, explicit: str | None = None) -> str:
     if found:
         return found
     raw = (value or "").strip()
-    # Bare handles are ambiguous. Probe both public profile types and use the one that exists;
-    # the user can still override auto-detection with the platform selector.
+    # A bare @name is ambiguous; probe both platforms and use the one that resolves.
     if re.fullmatch(r"@?[A-Za-z0-9._-]{2,}", raw):
         handle = raw.lstrip("@")
 
@@ -110,7 +109,7 @@ def collector_input_for_channel(channel: dict) -> str:
 
 
 def validate_new_channel(platform: str, value: str) -> None:
-    """Fail fast before creating a blank watchlist row for a nonexistent profile."""
+    """Reject dead profiles before they become blank watchlist rows."""
     if platform == "tiktok":
         parsed = tiktok.parse_input(value)
         profile = tiktok.scrape_profile(parsed)
@@ -296,7 +295,7 @@ def link_video_to_clip(video_row: dict, link: dict) -> None:
     db.set_video_local_clip(int(video_row["id"]), link["local_clip_id"], link.get("format_label"))
     column = "tiktok_video_id" if video_row.get("platform") == "tiktok" else "youtube_video_id"
     url_column = "tiktok_url" if video_row.get("platform") == "tiktok" else "youtube_url"
-    # Keep the external ids in calendar_links current once a public video is matched.
+    # Backfill external ids once the public video is matched.
     with db.connect() as conn:
         conn.execute(
             f"UPDATE calendar_links SET {column}=?, {url_column}=COALESCE({url_column},?), updated_at=? WHERE local_clip_id=?",
@@ -327,6 +326,8 @@ def match_videos_to_calendar() -> int:
         elif video.get("platform") == "tiktok":
             link = links_by_tiktok.get(video.get("platform_video_id"))
             if not link:
+                # Older queue rows did not always keep the TikTok id. Fall back to
+                # close schedule/caption matches rather than leaving the clip unlinked.
                 published = parse_iso(video.get("published_at"))
                 if published:
                     best = None
@@ -431,7 +432,7 @@ def list_videos(channel_id: int | None = None) -> list[dict]:
         sql += " ORDER BY COALESCE(v.published_at,'') DESC"
         videos = db.rows(conn, sql, tuple(params))
         enriched = [enrich_video(conn, v) for v in videos]
-    # Outlier score is relative to other videos on the same channel.
+    # Outliers only mean something against the channel's own baseline.
     by_channel = {}
     for video in enriched:
         by_channel.setdefault(video["channel_id"], []).append(video["views"])
@@ -677,7 +678,7 @@ def global_insights() -> list[dict]:
     all_channel_insights = []
     for channel in db.list_channels():
         all_channel_insights.extend(channel_insights(int(channel["id"])))
-    # Put broad custom insights first, then strongest channel insights.
+    # Broad insights first, then the strongest per-channel ones.
     return insights + all_channel_insights[:6]
 
 

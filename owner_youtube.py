@@ -348,6 +348,7 @@ def report_date(value: str | None) -> str | None:
     return value[:10] or None
 
 
+# Impressions and CTR come from bulk Reporting API jobs, not the normal Analytics API.
 def ensure_reach_report_job(token: str, conn: dict) -> tuple[str, bool]:
     metadata = json.loads(conn.get("metadata_json") or "{}") if conn.get("metadata_json") else {}
     cached = metadata.get("reach_job_id")

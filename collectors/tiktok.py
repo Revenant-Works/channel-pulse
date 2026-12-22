@@ -72,7 +72,7 @@ def scrape_profile(parsed: dict) -> dict:
             raise
         except Exception:
             pass
-    # Regex fallback if TikTok changes the surrounding page structure but keeps the stats fields.
+    # TikTok moves this markup around often; keep a loose stats-only fallback.
     def grab(key):
         m2 = re.search(rf'"{key}":("?)(\d+)\1', html)
         return int(m2.group(2)) if m2 else None

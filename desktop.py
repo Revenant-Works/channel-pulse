@@ -56,6 +56,8 @@ def choose_port() -> tuple[int, bool]:
         port = int(configured)
         return port, not server_responds(port)
 
+    # Only reuse a server started for this data directory. A browser copy may
+    # legitimately own the default port while using different data.
     running_port = read_runtime_port()
     if running_port and server_responds(running_port, require_desktop=True):
         return running_port, False

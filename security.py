@@ -17,11 +17,10 @@ KEY_FILE = data_dir() / "secret.key"
 
 
 def _fernet_key() -> bytes:
-    """Return or create the local non-Windows encryption key.
+    """Read or create the fallback Fernet key used outside Windows.
 
-    Windows uses DPAPI tied to the current user. Other platforms use a local
-    Fernet key so secrets are not stored as plain text. The key and database
-    are both local application data and must remain private.
+    The key is only for local at-rest encryption. It lives beside the database
+    and must stay private.
     """
     KEY_FILE.parent.mkdir(parents=True, exist_ok=True)
     if KEY_FILE.exists():
@@ -38,7 +37,7 @@ def _fernet_key() -> bytes:
 
 
 def protect_secret(value: str | None) -> str | None:
-    """Encrypt a local secret using the best available per-user/local backend."""
+    """Encrypt a secret for local at-rest storage."""
     if not value:
         return None
     if os.name == "nt" and win32crypt is not None:
@@ -52,7 +51,7 @@ def protect_secret(value: str | None) -> str | None:
 
 
 def unprotect_secret(value: str | None) -> str | None:
-    """Decrypt a value written by protect_secret. Returns None for missing values."""
+    """Decrypt a value from protect_secret, returning None when unavailable."""
     if not value:
         return None
     if value.startswith(DPAPI_PREFIX):
@@ -67,7 +66,7 @@ def unprotect_secret(value: str | None) -> str | None:
             return Fernet(_fernet_key()).decrypt(value[len(FERNET_PREFIX):].encode("ascii")).decode("utf-8")
         except Exception:
             return None
-    # Treat older/plain values as absent rather than accidentally exposing them.
+    # Plaintext rows from older installs are not safe to use as secrets.
     return None
 
 

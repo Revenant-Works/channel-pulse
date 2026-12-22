@@ -151,7 +151,7 @@ def scrape_tab_view_counts(parsed: dict) -> dict[str, int]:
                 value = compact_number(m.group(1))
                 if value is not None:
                     counts[vid] = value
-        # Long-form shelves use a different renderer but still expose the same accessibility text.
+        # Long-form shelves use another renderer, but expose the same accessibility text.
         for m in re.finditer(r'"videoId":"([A-Za-z0-9_-]{6,})"[^{}]{0,1200}?([\d,.]+\s*[KMB]?)\s+views?', html):
             value = compact_number(m.group(2))
             if value is not None:
@@ -301,9 +301,9 @@ def collect_public(parsed: dict, max_videos: int) -> dict:
     about_total_views = about.get("total_views")
     public_video_count = about.get("video_count")
     collected_all_public_videos = bool(public_video_count and len(videos) >= public_video_count)
-    # YouTube's About total can lag or exclude some Shorts surfaces. When every public
-    # video was collected, the sum of visible per-video counts is the more useful
-    # dashboard total. For large/truncated channels, keep the channel-level total.
+    # About totals sometimes lag or miss Shorts surfaces. If every public video
+    # made it into the collection, the summed per-video count is usually better.
+    # Large or truncated channels still need the channel-level total.
     if collected_all_public_videos or about_total_views is None:
         total_views = collected_views
     else:
@@ -458,7 +458,7 @@ def collect(value: str, max_videos: int = 100, api_key: str | None = None) -> di
                 resolved = resolve_with_api(parsed, api_key)
             return collect_api(resolved, max_videos, api_key)
         except Exception as exc:
-            # Fall back to public scraping when possible rather than losing the whole sync because of a bad/quota-limited key.
+            # A bad or quota-limited key should not sink the sync when public pages still work.
             if resolved["kind"] == "query":
                 raise
             result = collect_public(resolved, max_videos)
