@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en" data-theme="midnight" data-density="comfortable">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chaos Tracker</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script>
+    (function () {
+      try {
+        var prefs = JSON.parse(localStorage.getItem('chaosTrackerPrefs') || '{}');
+        var root = document.documentElement;
+        root.dataset.theme = prefs.theme || 'midnight';
+        root.dataset.density = prefs.density || 'comfortable';
+        if (prefs.accent) root.style.setProperty('--accent', prefs.accent);
+      } catch (err) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand" aria-label="Chaos Tracker">
+          <div class="brand-mark">C</div>
+          <div class="brand-copy">
+            <div class="brand-name">Chaos Tracker</div>
+            <div class="brand-sub">Creator command center</div>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="Main navigation">
+          <button class="nav-btn active" data-view="overview"><span>01</span>Overview</button>
+          <button class="nav-btn" data-view="leaderboard"><span>02</span>Videos</button>
+          <button class="nav-btn" data-view="compare"><span>03</span>Compare</button>
+          <button class="nav-btn" data-view="calendar"><span>04</span>Calendar</button>
+          <button class="nav-btn" data-view="settings"><span>05</span>Settings</button>
+        </nav>
+
+        <div class="top-actions">
+          <a class="btn ghost home-link" href="/">Home</a>
+          <div class="header-status" title="Collector status">
+            <div class="status-dot" id="statusDot"></div>
+            <div class="status-copy">
+              <div id="syncStatus">Starting</div>
+              <div class="muted small" id="lastUpdated">Waiting for data</div>
+            </div>
+          </div>
+          <div class="customize-wrap">
+            <button class="customize-btn" id="customizeBtn" type="button" aria-expanded="false" aria-controls="customizePanel">
+              <span class="customize-icon"></span>Customize
+            </button>
+            <div class="customize-panel hidden" id="customizePanel" aria-label="Appearance settings">
+              <div class="customize-head">
+                <div>
+                  <strong>Make it yours</strong>
+                  <span>Saved locally on this PC</span>
+                </div>
+                <button type="button" id="resetPrefs" class="text-btn">Reset</button>
+              </div>
+              <div class="pref-group">
+                <label>Theme</label>
+                <div class="theme-picker" id="themePicker">
+                  <button type="button" data-theme-choice="midnight"><i class="swatch midnight"></i>Midnight</button>
+                  <button type="button" data-theme-choice="crimson"><i class="swatch crimson"></i>Crimson</button>
+                  <button type="button" data-theme-choice="chaos"><i class="swatch chaos"></i>Chaos</button>
+                  <button type="button" data-theme-choice="paper"><i class="swatch paper"></i>Paper</button>
+                </div>
+              </div>
+              <div class="pref-group">
+                <label>Accent</label>
+                <div class="accent-picker" id="accentPicker">
+                  <button type="button" class="auto-accent" data-accent="">Auto</button>
+                  <button type="button" data-accent="#6d7cff" style="--swatch:#6d7cff" aria-label="Blurple"></button>
+                  <button type="button" data-accent="#22d3ee" style="--swatch:#22d3ee" aria-label="Cyan"></button>
+                  <button type="button" data-accent="#ff4d5e" style="--swatch:#ff4d5e" aria-label="Red"></button>
+                  <button type="button" data-accent="#b6f24c" style="--swatch:#b6f24c" aria-label="Lime"></button>
+                  <button type="button" data-accent="#a78bfa" style="--swatch:#a78bfa" aria-label="Violet"></button>
+                  <button type="button" data-accent="#f5b93e" style="--swatch:#f5b93e" aria-label="Gold"></button>
+                  <input type="color" id="customAccent" value="#6d7cff" aria-label="Custom accent color">
+                </div>
+              </div>
+              <div class="pref-group">
+                <label>Density</label>
+                <div class="density-picker" id="densityPicker">
+                  <button type="button" data-density-choice="comfortable">Comfortable</button>
+                  <button type="button" data-density-choice="compact">Compact</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="page-head">
+      <div class="page-head-inner">
+        <div class="title-block">
+          <div class="eyebrow">Creator analytics</div>
+          <h1 id="pageTitle">Overview</h1>
+          <p id="pageSubtitle">Audience, views, posting performance, and cross-platform results.</p>
+        </div>
+        <form id="addChannelForm" class="add-form">
+          <select id="platformInput" aria-label="Platform">
+            <option value="auto">Auto detect</option>
+            <option value="youtube">YouTube</option>
+            <option value="tiktok">TikTok</option>
+          </select>
+          <input id="channelInput" type="text" placeholder="@handle or channel URL" autocomplete="off">
+          <button type="submit" class="btn primary">Track channel</button>
+          <button type="button" id="refreshAllBtn" class="btn ghost">Refresh all</button>
+        </form>
+      </div>
+    </div>
+
+    <main class="main">
+      <section id="overview" class="view active">
+        <div class="metric-grid" id="globalMetrics"></div>
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">Signals</span>
+            <h2>What changed</h2>
+          </div>
+          <span class="muted">Calculated from saved snapshots</span>
+        </div>
+        <div class="insight-grid" id="insightsGrid"></div>
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">Watchlist</span>
+            <h2>Tracked channels</h2>
+          </div>
+          <span class="muted">Select a channel for detail</span>
+        </div>
+        <div class="channel-grid" id="channelGrid"></div>
+      </section>
+
+      <section id="leaderboard" class="view">
+        <div class="toolbar panel-lite">
+          <input id="videoSearch" type="search" placeholder="Search videos, captions, channels">
+          <select id="platformFilter">
+            <option value="">All platforms</option>
+            <option value="youtube">YouTube</option>
+            <option value="tiktok">TikTok</option>
+          </select>
+          <select id="formatFilter"><option value="">All formats</option></select>
+          <select id="metricSort">
+            <option value="views">Sort by views</option>
+            <option value="engagement_rate">Sort by engagement</option>
+            <option value="views_per_hour">Sort by lifetime velocity</option>
+            <option value="views_24h_delta">Sort by 24h growth</option>
+            <option value="likes">Sort by likes</option>
+            <option value="comments">Sort by comments</option>
+            <option value="outlier_score">Sort by outlier score</option>
+          </select>
+        </div>
+        <div class="table-card">
+          <table class="data-table" id="videoTable">
+            <thead>
+              <tr>
+                <th>#</th><th>Video</th><th>Channel</th><th>Age</th><th>Views</th><th>Likes</th><th>Comments</th><th>Shares/Saves</th><th>Engagement</th><th>Velocity</th><th>Score</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="compare" class="view">
+        <div class="metric-grid" id="compareMetrics"></div>
+        <div class="table-card">
+          <table class="data-table compare-table" id="compareTable">
+            <thead>
+              <tr><th>Clip</th><th>Format</th><th>TikTok</th><th>YouTube</th><th>Winner</th><th>Combined</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="calendar" class="view">
+        <div class="toolbar panel-lite">
+          <select id="calendarFilter">
+            <option value="all">All calendar items</option>
+            <option value="upcoming">Upcoming only</option>
+            <option value="posted">Posted only</option>
+            <option value="linked">Linked to public videos</option>
+          </select>
+          <button class="btn ghost" id="importCalendarBtn">Import posting calendar</button>
+        </div>
+        <div class="table-card">
+          <table class="data-table calendar-table" id="calendarTable">
+            <thead>
+              <tr><th>Clip</th><th>Format</th><th>TikTok</th><th>YouTube</th><th>Status</th><th>Performance</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="settings" class="view">
+        <div class="settings-grid">
+          <div class="panel">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Collection</span>
+                <h2>Collection settings</h2>
+              </div>
+            </div>
+            <form id="settingsForm" class="settings-form">
+              <label>
+                YouTube Data API key <span class="muted">optional, recommended</span>
+                <input id="youtubeApiKey" type="password" placeholder="Paste API key">
+              </label>
+              <label>
+                Posting calendar JSON path <span class="muted">optional</span>
+                <input id="calendarPath" type="text" placeholder="C:\path\to\content_calendar.json" autocomplete="off" spellcheck="false">
+              </label>
+              <label>
+                Format rules <span class="muted">optional, one pattern = label per line</span>
+                <textarea id="formatRules" rows="4" spellcheck="false" placeholder="story_my_series=My Series&#10;clip_podcast=Podcast"></textarea>
+              </label>
+              <label>
+                Max videos per channel
+                <input id="maxVideos" type="number" min="10" max="500">
+              </label>
+              <label>
+                Auto refresh interval (minutes, 0 disables)
+                <input id="autoRefresh" type="number" min="0" max="1440">
+              </label>
+              <button class="btn primary" type="submit">Save settings</button>
+            </form>
+            <p class="muted small panel-note">Without an API key, YouTube uses public page extraction. It works, but the official API is more reliable and supports channel-name search. TikTok currently uses public profile extraction.</p>
+          </div>
+          <div class="panel">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Sources</span>
+                <h2>Data sources</h2>
+              </div>
+            </div>
+            <div id="sourceStatus"></div>
+          </div>
+        </div>
+
+        <div class="settings-grid single-row">
+          <div class="panel account-panel">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Private analytics</span>
+                <h2>Connect YouTube owner analytics</h2>
+              </div>
+            </div>
+            <p>Public channel tracking does not require a login. Private analytics such as impressions, watch time, retention, and traffic sources require an explicit Google connection.</p>
+            <ol class="setup-list">
+              <li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Credentials</a> and create/select a project.</li>
+              <li>Enable <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a>, <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com" target="_blank" rel="noopener">YouTube Analytics API</a>, and <a href="https://console.cloud.google.com/apis/library/youtubereporting.googleapis.com" target="_blank" rel="noopener">YouTube Reporting API</a>.</li>
+              <li>Configure the OAuth consent screen. If it stays in testing mode, add your Google email as a test user.</li>
+              <li>Create an OAuth client for a web application and add redirect URI <code id="youtubeRedirectUri">Loading redirect URI...</code> <button type="button" class="copy-btn" id="copyRedirect">Copy</button></li>
+              <li>Paste the client ID and secret below, then connect.</li>
+            </ol>
+            <form id="youtubeOAuthForm" class="settings-form oauth-form">
+              <label>OAuth client ID
+                <input id="youtubeClientId" autocomplete="off" spellcheck="false">
+              </label>
+              <label>OAuth client secret
+                <input id="youtubeClientSecret" type="password" autocomplete="off" spellcheck="false">
+              </label>
+              <button class="btn primary" type="submit">Save client</button>
+            </form>
+            <div class="detail-actions connection-actions">
+              <button class="btn primary" id="connectYouTube">Connect YouTube</button>
+              <button class="btn secondary" id="syncYouTube">Sync owner data</button>
+              <button class="btn danger" id="disconnectYouTube">Disconnect</button>
+            </div>
+            <p class="muted small">This app never scans browser cookies, copies browser sessions, or infers logins from Chrome/Firefox. Public tracking starts only when you add a channel, and owner analytics always require an explicit connection.</p>
+            <div class="connector-note">
+              <strong>TikTok owner path:</strong> use TikTok's official Login Kit for reliable account/video stats once a developer app is approved. Deeper Studio-only metrics such as retention, audience breakdowns, and traffic sources should come from explicit TikTok Studio exports rather than browser session scraping.
+            </div>
+          </div>
+          <div class="panel account-panel compact-copy">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Access</span>
+                <h2>Access status</h2>
+              </div>
+            </div>
+            <div id="accessStatus"></div>
+            <div class="connection-detail" id="youtubeConnectionDetail"></div>
+          </div>
+        </div>
+
+        <div class="panel jobs-panel">
+          <div class="panel-title jobs-title">
+            <div>
+              <span class="section-kicker">Activity</span>
+              <h2>Recent sync jobs</h2>
+            </div>
+          </div>
+          <table class="data-table" id="jobsTable">
+            <thead><tr><th>ID</th><th>Platform</th><th>Started</th><th>Status</th><th>Message</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal">
+      <button class="modal-close" id="modalClose" aria-label="Close">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+</body>
+</html>

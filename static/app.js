@@ -863,6 +863,7 @@ async function pollJobs() {
 
 function switchView(view) {
   state.view = view;
+  if (window.location.hash !== `#${view}`) window.history.replaceState(null, '', `#${view}`);
   $$('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view === view));
   $$('.view').forEach(el => el.classList.toggle('active', el.id === view));
   const titles = {
@@ -999,6 +1000,8 @@ function bindEvents() {
 
 bindAppearance();
 bindEvents();
+const initialView = window.location.hash.slice(1);
+if (['overview', 'leaderboard', 'compare', 'calendar', 'settings'].includes(initialView)) switchView(initialView);
 loadAll(true);
 setInterval(pollJobs, 5000);
 setTimeout(pollJobs, 1000);

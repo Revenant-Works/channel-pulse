@@ -38,6 +38,18 @@ class TrackerSmokeTests(unittest.TestCase):
         self.assertEqual(payload["channels"], [])
         self.assertEqual(payload["total_channels"], 0)
 
+
+    def test_home_and_dashboard_routes_are_separate(self):
+        home = self.client.get("/")
+        dashboard = self.client.get("/dashboard")
+        self.assertEqual(home.status_code, 200)
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn(b"Know what is working across YouTube and TikTok", home.data)
+        self.assertIn(b"Creator command center", dashboard.data)
+        self.assertIn(b'href="/dashboard"', home.data)
+        home.close()
+        dashboard.close()
+
     def test_settings_include_universal_calendar_and_format_rules(self):
         response = self.client.get("/api/settings")
         self.assertEqual(response.status_code, 200)

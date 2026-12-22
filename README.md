@@ -27,9 +27,19 @@ Public tracking does not require a social-media login.
 
 Owner-only analytics require explicit authorization. Chaos Tracker does not scan browser cookies, copy browser sessions, read password stores, or infer account ownership from Chrome/Firefox.
 
-Secrets saved by the app are encrypted before storage. Windows uses DPAPI tied to the current user; other platforms use a local Fernet key in the private `data/` directory. The local database is stored in `data/tracker.db`, and the whole `data/` directory is excluded from git.
+Secrets saved by the app are encrypted before storage. Windows uses DPAPI tied to the current user; other platforms use a local Fernet key in the private application-data directory. Source checkouts store data in `data/`; packaged desktop builds store data in the operating system's per-user application-data location.
 
 ## Quick start
+
+### Option 1: Windows desktop app
+
+Download or build the Windows installer, install it, then launch **Chaos Tracker** from the Desktop or Start Menu.
+
+The desktop app opens a native window. Its home page is the local landing page at `/`; the working dashboard is available from the **Open dashboard** button or directly at `/dashboard`.
+
+Portable and installer builds are unsigned unless you sign them yourself, so Windows SmartScreen may show a standard unknown-publisher warning.
+
+### Option 2: Run from source
 
 1. Install Python 3.11 or newer.
 2. Clone or download this repository.
@@ -40,7 +50,7 @@ Secrets saved by the app are encrypted before storage. Windows uses DPAPI tied t
    ```powershell
    python -m venv .venv
    .venv\Scripts\activate
-   pip install -r requirements.txt
+   pip install -r requirements-desktop.txt
    ```
 
    macOS/Linux:
@@ -48,24 +58,38 @@ Secrets saved by the app are encrypted before storage. Windows uses DPAPI tied t
    ```bash
    python3 -m venv .venv
    source .venv/bin/activate
-   pip install -r requirements.txt
+   pip install -r requirements-desktop.txt
    ```
 
-4. Start the app:
+   If you only want the browser version, `requirements.txt` is enough. `requirements-desktop.txt` adds the native-window dependency.
+
+4. Start the native desktop window:
+
+   ```bash
+   python desktop.py
+   ```
+
+   Or start the browser-only server:
 
    ```bash
    python app.py
    ```
 
-   On Windows you can also double-click `start_tracker.bat`.
+   On Windows you can also use `start_desktop.bat` for the app window or `start_tracker.bat` for the browser version.
 
-5. Open:
+5. Open the local home page:
 
    ```text
    http://127.0.0.1:8795/
    ```
 
-For troubleshooting, run `start_tracker_debug.bat` so console errors remain visible.
+   Open the dashboard directly at:
+
+   ```text
+   http://127.0.0.1:8795/dashboard
+   ```
+
+For troubleshooting, run `start_tracker_debug.bat` or `python desktop.py` in a visible console so errors remain visible.
 
 ## Optional Windows desktop shortcut
 
@@ -75,7 +99,42 @@ On Windows, run once:
 powershell -ExecutionPolicy Bypass -File install_desktop_shortcut.ps1
 ```
 
-This creates a **Chaos Tracker** shortcut on the Desktop.
+This creates a **Chaos Tracker** shortcut on the Desktop that launches the native app window.
+
+## Building the Windows app yourself
+
+Install the build dependencies:
+
+```powershell
+pip install -r requirements-build.txt
+```
+
+Build the portable app folder and zip:
+
+```powershell
+python build_desktop.py
+```
+
+Outputs:
+
+```text
+dist\ChaosTracker\ChaosTracker.exe
+dist\ChaosTracker-portable.zip
+```
+
+Build the Windows installer:
+
+```powershell
+python build_installer.py
+```
+
+The installer build requires NSIS. Set `MAKENSIS` to `makensis.exe` or place a portable NSIS copy under `build_tools/`. Output:
+
+```text
+dist\ChaosTrackerSetup.exe
+```
+
+The generated installer performs a per-user install under `%LOCALAPPDATA%\Programs\Chaos Tracker`, creates Start Menu/Desktop shortcuts, and registers a normal Windows uninstaller without requiring administrator rights. Application data is stored separately per user.
 
 ## Adding channels
 
@@ -116,6 +175,7 @@ A video or posting item whose ID/source contains the pattern receives that label
 | `TRACKER_PORT` | Local server port | `8795` |
 | `TRACKER_PUBLIC_BASE_URL` | External base URL if exposing the app through a reverse proxy | unset |
 | `TRACKER_CLIP_CALENDAR` | Optional posting-calendar JSON path; the Settings value takes precedence | unset |
+| `TRACKER_DATA_DIR` | Override the application-data directory | platform-specific default |
 
 The YouTube OAuth redirect is derived from these values. For a local install it is normally:
 
@@ -189,25 +249,32 @@ Unknown or missing fields are ignored. This file is optional; the core channel/v
 
 ## Data storage
 
-All application state is local:
+All application state is local. Source checkouts use:
 
 ```text
 data/tracker.db
 ```
 
-The database contains tracked channels, collected public videos, snapshots over time, settings, encrypted tokens/keys, sync jobs, and optional posting-calendar links.
+Packaged desktop builds use per-user application data instead:
 
-Do not commit or share the `data/` directory if you fork or redistribute the project.
+- Windows: `%APPDATA%\ChaosTracker\tracker.db`
+- macOS: `~/Library/Application Support/ChaosTracker/tracker.db`
+- Linux: `~/.local/share/chaos-tracker/tracker.db`
+
+Set `TRACKER_DATA_DIR` to override the location. The database contains tracked channels, collected public videos, snapshots over time, settings, encrypted tokens/keys, sync jobs, and optional posting-calendar links.
+
+Do not commit or share the source checkout's `data/` directory if you fork or redistribute the project.
 
 ## Development verification
 
 Useful local checks:
 
 ```powershell
-python -m py_compile app.py database.py services.py owner_youtube.py security.py
+python -m py_compile app.py database.py services.py owner_youtube.py security.py desktop.py paths.py build_desktop.py build_installer.py
 python -m compileall collectors
 python -m unittest discover -s tests -v
 node --check static/app.js
+node --check static/home.js
 ```
 
 Then start the server and confirm the main endpoints return successfully:

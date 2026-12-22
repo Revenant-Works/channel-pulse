@@ -26,6 +26,12 @@ def index():
     return send_from_directory(app.static_folder, "index.html")
 
 
+@app.get("/dashboard")
+@app.get("/dashboard/")
+def dashboard():
+    return send_from_directory(app.static_folder, "dashboard.html")
+
+
 @app.get("/api/status")
 def api_status():
     return jsonify({"ok": True, **services.status()})

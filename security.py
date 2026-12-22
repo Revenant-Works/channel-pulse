@@ -4,6 +4,8 @@ import base64
 import os
 from pathlib import Path
 
+from paths import data_dir
+
 try:
     import win32crypt  # type: ignore
 except ImportError:  # non-Windows platforms
@@ -11,7 +13,7 @@ except ImportError:  # non-Windows platforms
 
 DPAPI_PREFIX = "dpapi:"
 FERNET_PREFIX = "fernet:"
-KEY_FILE = Path(__file__).resolve().parent / "data" / "secret.key"
+KEY_FILE = data_dir() / "secret.key"
 
 
 def _fernet_key() -> bytes:

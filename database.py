@@ -5,8 +5,10 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from paths import data_dir
+
 ROOT = Path(__file__).resolve().parent
-DATA_DIR = ROOT / "data"
+DATA_DIR = data_dir()
 DB_PATH = DATA_DIR / "tracker.db"
 
 
