@@ -33,7 +33,7 @@ Secrets saved by the app are encrypted before storage. Windows uses DPAPI tied t
 
 ### Option 1: Windows desktop app
 
-Download or build the Windows installer, install it, then launch **Chaos Tracker** from the Desktop or Start Menu.
+Download the Windows installer or portable zip from the [latest GitHub release](https://github.com/Revenant-Works/channel-pulse/releases/latest), install or extract it, then launch **Chaos Tracker** from the Desktop, Start Menu, or portable folder. You can also build these artifacts yourself with the commands below.
 
 The desktop app opens a native window. Its home page is the local landing page at `/`; the working dashboard is available from the **Open dashboard** button or directly at `/dashboard`.
 
