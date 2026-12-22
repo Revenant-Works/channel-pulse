@@ -4,6 +4,8 @@ Chaos Tracker is a local, self-hosted analytics dashboard for YouTube and TikTok
 
 The app runs on your own machine. Your database, API keys, OAuth tokens, and browsing sessions stay local.
 
+Public website and downloads: **https://revenant-works.github.io/channel-pulse/**
+
 ## Features
 
 - Track multiple YouTube and TikTok channels by URL or handle

@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chaos Tracker: Local-first YouTube and TikTok analytics</title>
+  <meta name="description" content="Chaos Tracker is a local-first desktop dashboard for tracking YouTube and TikTok channels, comparing video performance, and keeping creator analytics private.">
+  <meta property="og:title" content="Chaos Tracker">
+  <meta property="og:description" content="Local-first creator analytics for YouTube and TikTok.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/icon.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <header class="site-header" id="top">
+    <nav class="nav shell" aria-label="Main navigation">
+      <a class="brand" href="#top" aria-label="Chaos Tracker home">
+        <img src="assets/icon.png" alt="" width="34" height="34">
+        <span>Chaos Tracker</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="navLinks">Menu</button>
+      <div class="nav-links" id="navLinks">
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/Revenant-Works/channel-pulse" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a class="button button-small button-primary nav-download" href="https://github.com/Revenant-Works/channel-pulse/releases/latest/download/ChaosTrackerSetup.exe">Download</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero shell">
+      <div class="hero-copy reveal">
+        <div class="eyebrow"><span class="pulse"></span> Local-first creator analytics</div>
+        <h1>Know what is actually working across YouTube and TikTok.</h1>
+        <p class="hero-lede">Chaos Tracker is a Windows desktop app for tracking public channels, comparing video performance, spotting breakout posts, and connecting owner analytics without handing your data to another cloud dashboard.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="https://github.com/Revenant-Works/channel-pulse/releases/latest/download/ChaosTrackerSetup.exe">Download for Windows</a>
+          <a class="button button-secondary" href="https://github.com/Revenant-Works/channel-pulse" target="_blank" rel="noopener">View source</a>
+        </div>
+        <div class="hero-note">
+          <span id="releaseVersion">Free and open source</span>
+          <span aria-hidden="true">•</span>
+          <span>No account required</span>
+        </div>
+      </div>
+
+      <div class="dashboard-frame reveal" aria-label="Example dashboard preview with fictional data">
+        <div class="frame-bar">
+          <span></span><span></span><span></span>
+          <div class="frame-address">127.0.0.1/dashboard</div>
+        </div>
+        <div class="frame-body">
+          <div class="mock-sidebar">
+            <div class="mock-logo">C</div>
+            <div class="mock-nav active"></div>
+            <div class="mock-nav"></div>
+            <div class="mock-nav"></div>
+            <div class="mock-nav"></div>
+          </div>
+          <div class="mock-main">
+            <div class="mock-title-row">
+              <div>
+                <span class="mock-kicker">Overview</span>
+                <h2>Creator command center</h2>
+              </div>
+              <span class="live-pill"><i></i> Local data</span>
+            </div>
+            <div class="metric-grid">
+              <div class="metric-card accent">
+                <span>Total views</span>
+                <strong>128.4K</strong>
+                <small>+18.2% this week</small>
+              </div>
+              <div class="metric-card">
+                <span>Channels</span>
+                <strong>12</strong>
+                <small>watchlist</small>
+              </div>
+              <div class="metric-card">
+                <span>Videos</span>
+                <strong>486</strong>
+                <small>tracked</small>
+              </div>
+            </div>
+            <div class="mock-chart" aria-hidden="true">
+              <div class="chart-grid"></div>
+              <svg viewBox="0 0 520 180" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="lineGlow" x1="0" x2="1">
+                    <stop offset="0" stop-color="#67e8f9"/>
+                    <stop offset=".55" stop-color="#818cf8"/>
+                    <stop offset="1" stop-color="#c084fc"/>
+                  </linearGradient>
+                </defs>
+                <path class="chart-fill" d="M0 142 C45 132 72 112 108 118 C145 124 165 78 210 88 C252 97 270 66 314 72 C360 78 377 42 423 52 C463 61 488 35 520 28 L520 180 L0 180 Z"/>
+                <path class="chart-line" d="M0 142 C45 132 72 112 108 118 C145 124 165 78 210 88 C252 97 270 66 314 72 C360 78 377 42 423 52 C463 61 488 35 520 28"/>
+              </svg>
+            </div>
+            <div class="video-list">
+              <div class="video-row">
+                <span class="platform youtube">YT</span>
+                <div><strong>The impossible comeback</strong><small>NorthPeak Live · 2h ago</small></div>
+                <b>3.2×</b>
+              </div>
+              <div class="video-row">
+                <span class="platform tiktok">TT</span>
+                <div><strong>He noticed instantly</strong><small>ClipLab · 5h ago</small></div>
+                <b>18.4K</b>
+              </div>
+              <div class="video-row">
+                <span class="platform neutral">VS</span>
+                <div><strong>Cross-post comparison</strong><small>Example data only</small></div>
+                <b>Live</b>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="proof-strip shell reveal" aria-label="Product principles">
+      <div><strong>100%</strong><span>local snapshots</span></div>
+      <div><strong>2</strong><span>platforms</span></div>
+      <div><strong>0</strong><span>browser session scraping</span></div>
+      <div><strong>MIT</strong><span>open source</span></div>
+    </section>
+
+    <section class="section shell" id="features">
+      <div class="section-heading reveal">
+        <span class="eyebrow">Features</span>
+        <h2>A dashboard built for decisions, not vanity metrics.</h2>
+        <p>Track the numbers over time, compare platforms properly, and connect performance back to what you actually posted.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card reveal">
+          <span class="feature-number">01</span>
+          <h3>Track public channels</h3>
+          <p>Add YouTube or TikTok channels by URL or handle. Build a local watchlist of your own channels, competitors, collaborators, or inspiration accounts.</p>
+        </article>
+        <article class="feature-card reveal">
+          <span class="feature-number">02</span>
+          <h3>Spot breakout videos</h3>
+          <p>Sort and filter by views, engagement, velocity, age, and outlier score so a genuinely unusual post does not get buried in a table.</p>
+        </article>
+        <article class="feature-card reveal">
+          <span class="feature-number">03</span>
+          <h3>Compare TikTok and YouTube</h3>
+          <p>Pair cross-posted clips through your posting calendar and see which platform is winning, instead of treating both feeds as separate silos.</p>
+        </article>
+        <article class="feature-card reveal">
+          <span class="feature-number">04</span>
+          <h3>Remember everything</h3>
+          <p>Chaos Tracker stores snapshots over time, so you can inspect growth, first-day velocity, posting patterns, and momentum rather than only current totals.</p>
+        </article>
+        <article class="feature-card reveal">
+          <span class="feature-number">05</span>
+          <h3>Connect owner analytics</h3>
+          <p>Optionally authorize YouTube with your own Google OAuth client for watch time, retention, traffic sources, subscribers gained, and other owner metrics.</p>
+        </article>
+        <article class="feature-card reveal">
+          <span class="feature-number">06</span>
+          <h3>Make it yours</h3>
+          <p>Choose themes, accent colors, density, calendar mappings, and channel-format rules. The first run starts empty and belongs entirely to you.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="workflow shell reveal" aria-label="Workflow">
+      <div class="workflow-copy">
+        <span class="eyebrow">Workflow</span>
+        <h2>From raw posts to a clear next move.</h2>
+      </div>
+      <div class="workflow-steps">
+        <div><b>1</b><span>Add channels</span></div>
+        <div><b>2</b><span>Collect snapshots</span></div>
+        <div><b>3</b><span>Compare winners</span></div>
+        <div><b>4</b><span>Post more of what works</span></div>
+      </div>
+    </section>
+
+    <section class="section privacy-section" id="privacy">
+      <div class="shell privacy-grid">
+        <div class="privacy-copy reveal">
+          <span class="eyebrow">Privacy</span>
+          <h2>Your analytics should not become someone else’s dataset.</h2>
+          <p>Chaos Tracker is local-first. The database, settings, OAuth tokens, and growth history stay on your machine unless you explicitly export or share them.</p>
+          <div class="privacy-actions">
+            <a class="button button-secondary" href="https://github.com/Revenant-Works/channel-pulse/blob/main/SECURITY.md" target="_blank" rel="noopener">Security policy</a>
+            <a class="button button-ghost" href="https://github.com/Revenant-Works/channel-pulse/blob/main/README.md" target="_blank" rel="noopener">Read documentation</a>
+          </div>
+        </div>
+        <div class="privacy-cards">
+          <article class="privacy-card reveal">
+            <h3>What it does</h3>
+            <ul>
+              <li>Stores snapshots in a local SQLite database</li>
+              <li>Encrypts saved OAuth tokens where supported</li>
+              <li>Uses explicit YouTube authorization for owner metrics</li>
+              <li>Lets you configure or remove every tracked channel</li>
+            </ul>
+          </article>
+          <article class="privacy-card danger reveal">
+            <h3>What it never does</h3>
+            <ul>
+              <li>No browser-cookie or password scanning</li>
+              <li>No hidden copying of browser sessions</li>
+              <li>No bundled channels, accounts, keys, or tokens</li>
+              <li>No cloud account or external analytics tracker</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell" id="install">
+      <div class="section-heading reveal">
+        <span class="eyebrow">Install</span>
+        <h2>Running in a few minutes.</h2>
+        <p>The Windows installer is per-user and does not require administrator rights. A portable zip is available if you prefer not to install it.</p>
+      </div>
+      <div class="install-grid">
+        <div class="download-panel reveal">
+          <div class="download-icon">↓</div>
+          <h3>Windows desktop app</h3>
+          <p>Recommended for most users. Includes the native window, local home page, dashboard, and per-user data storage.</p>
+          <div class="download-actions">
+            <a class="button button-primary" href="https://github.com/Revenant-Works/channel-pulse/releases/latest/download/ChaosTrackerSetup.exe">Download installer</a>
+            <a class="button button-secondary" href="https://github.com/Revenant-Works/channel-pulse/releases/latest/download/ChaosTracker-portable.zip">Portable zip</a>
+          </div>
+          <small id="assetNote">Windows 10/11 x64 · unsigned build</small>
+        </div>
+        <div class="steps-panel">
+          <div class="step reveal">
+            <b>01</b>
+            <div><h3>Download and open it</h3><p>Use the installer or extract the portable zip and run <code>ChaosTracker.exe</code>.</p></div>
+          </div>
+          <div class="step reveal">
+            <b>02</b>
+            <div><h3>Expect the SmartScreen prompt</h3><p>The builds are currently unsigned. Windows may show a standard unknown-publisher warning.</p></div>
+          </div>
+          <div class="step reveal">
+            <b>03</b>
+            <div><h3>Add your first channel</h3><p>Open the dashboard, paste a public YouTube or TikTok channel URL, and start building local history.</p></div>
+          </div>
+          <div class="step reveal">
+            <b>04</b>
+            <div><h3>Connect owner data optionally</h3><p>If you own the channel, configure your own Google OAuth client for deeper YouTube analytics.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell faq-section" id="faq">
+      <div class="section-heading reveal">
+        <span class="eyebrow">FAQ</span>
+        <h2>Questions, answered.</h2>
+      </div>
+      <div class="faq-list">
+        <details class="reveal">
+          <summary>Is my data uploaded anywhere?</summary>
+          <p>No. The app is local-first and stores its database on your machine. Public channel collection necessarily asks YouTube/TikTok for public metadata, but your watchlist, snapshots, settings, and owner tokens are not sent to a Chaos Tracker server because there is no Chaos Tracker server.</p>
+        </details>
+        <details class="reveal">
+          <summary>Does it include anyone else’s channels or API keys?</summary>
+          <p>No. A clean install starts empty. You add every channel yourself. Optional YouTube API/OAuth configuration uses credentials you create and control.</p>
+        </details>
+        <details class="reveal">
+          <summary>Can it show private YouTube analytics?</summary>
+          <p>Yes, for channels you own, after explicit Google authorization. Depending on the metric, YouTube may delay some reports. Thumbnail impressions and CTR require YouTube’s bulk reporting system and can take time to appear.</p>
+        </details>
+        <details class="reveal">
+          <summary>What about private TikTok analytics?</summary>
+          <p>TikTok does not expose the same depth of owner analytics through a simple public API. Chaos Tracker avoids unsafe cookie/session extraction. Reliable TikTok owner data should come from official authorization or explicit TikTok Studio exports.</p>
+        </details>
+        <details class="reveal">
+          <summary>Does it work on macOS or Linux?</summary>
+          <p>The packaged installer is currently Windows-only. macOS and Linux users can run the Python/browser version from source; the underlying app is cross-platform, though platform collection reliability can change when YouTube or TikTok changes their public pages.</p>
+        </details>
+        <details class="reveal">
+          <summary>Is it really open source?</summary>
+          <p>Yes. The code is MIT licensed and available in the GitHub repository. You can inspect it, modify it, and build the installer yourself.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="final-cta shell reveal">
+      <span class="eyebrow">Local-first</span>
+      <h2>Start building your own performance history today.</h2>
+      <p>Public stats only go back as far as the day you start tracking. The sooner Chaos Tracker starts collecting snapshots, the sooner your growth charts become useful.</p>
+      <div class="hero-actions center">
+        <a class="button button-primary" href="https://github.com/Revenant-Works/channel-pulse/releases/latest/download/ChaosTrackerSetup.exe">Download Chaos Tracker</a>
+        <a class="button button-secondary" href="https://github.com/Revenant-Works/channel-pulse" target="_blank" rel="noopener">Star on GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-grid">
+      <div>
+        <a class="brand footer-brand" href="#top">
+          <img src="assets/icon.png" alt="" width="30" height="30">
+          <span>Chaos Tracker</span>
+        </a>
+        <p>Local-first analytics for creators who want answers, not another locked-in dashboard.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/Revenant-Works/channel-pulse" target="_blank" rel="noopener">Source</a>
+        <a href="https://github.com/Revenant-Works/channel-pulse/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/Revenant-Works/channel-pulse/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/Revenant-Works/channel-pulse/blob/main/LICENSE" target="_blank" rel="noopener">MIT license</a>
+      </div>
+    </div>
+    <div class="shell footer-bottom">
+      <span>© <span id="year">2026</span> Chaos Tracker contributors</span>
+      <span>No analytics or tracking scripts on this page.</span>
+    </div>
+  </footer>
+</body>
+</html>
