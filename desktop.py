@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import socket
 import threading
@@ -7,14 +8,46 @@ import time
 import urllib.request
 
 from app import created_app
+from paths import data_dir
 
 
-def server_responds(port: int) -> bool:
+def status_payload(port: int) -> dict:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=0.7) as response:
-            return response.status == 200
+            if response.status != 200:
+                return {}
+            return json.loads(response.read().decode("utf-8"))
     except Exception:
+        return {}
+
+
+def server_responds(port: int, require_desktop: bool = False) -> bool:
+    payload = status_payload(port)
+    if not payload.get("ok"):
         return False
+    return bool(payload.get("desktop_instance")) if require_desktop else True
+
+
+def runtime_path():
+    return data_dir() / "desktop-runtime.json"
+
+
+def write_runtime_port(port: int) -> None:
+    try:
+        path = runtime_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"port": port, "pid": os.getpid()}, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def read_runtime_port() -> int | None:
+    try:
+        payload = json.loads(runtime_path().read_text(encoding="utf-8"))
+        port = int(payload.get("port") or 0)
+        return port if 0 < port < 65536 else None
+    except Exception:
+        return None
 
 
 def choose_port() -> tuple[int, bool]:
@@ -23,9 +56,11 @@ def choose_port() -> tuple[int, bool]:
         port = int(configured)
         return port, not server_responds(port)
 
+    running_port = read_runtime_port()
+    if running_port and server_responds(running_port, require_desktop=True):
+        return running_port, False
+
     default_port = 8795
-    if server_responds(default_port):
-        return default_port, False
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.bind(("127.0.0.1", default_port))
@@ -54,9 +89,11 @@ def wait_for_server(url: str, timeout: float = 12) -> bool:
 
 
 def main() -> int:
+    os.environ.setdefault("TRACKER_DESKTOP_INSTANCE", "1")
     port, needs_server = choose_port()
     base_url = f"http://127.0.0.1:{port}"
     if needs_server:
+        write_runtime_port(port)
         server_thread = threading.Thread(target=serve, args=(port,), daemon=True, name="tracker-flask")
         server_thread.start()
     if not wait_for_server(base_url + "/api/status"):

@@ -34,7 +34,7 @@ def dashboard():
 
 @app.get("/api/status")
 def api_status():
-    return jsonify({"ok": True, **services.status()})
+    return jsonify({"ok": True, **services.status(), "desktop_instance": os.environ.get("TRACKER_DESKTOP_INSTANCE") == "1"})
 
 
 @app.get("/api/overview")
