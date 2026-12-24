@@ -361,6 +361,7 @@
 }
 
 .home-footer a { color: var(--accent-text); }
+.home-update-modal { width: min(680px, 94vw); }
 
 @media (max-width: 980px) {
   .hero-grid, .workflow-panel { grid-template-columns: 1fr; }

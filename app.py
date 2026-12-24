@@ -11,6 +11,7 @@ from flask import Flask, jsonify, request, send_from_directory
 import database as db
 import owner_youtube
 import services
+import updates
 from security import is_protected, protect_secret
 
 app = Flask(__name__, static_folder="static", static_url_path="")
@@ -35,6 +36,52 @@ def dashboard():
 @app.get("/api/status")
 def api_status():
     return jsonify({"ok": True, **services.status(), "desktop_instance": os.environ.get("TRACKER_DESKTOP_INSTANCE") == "1"})
+
+
+@app.get("/api/updates/status")
+def api_update_status():
+    return jsonify({"ok": True, "update": updates.public_state()})
+
+
+@app.post("/api/updates/check")
+def api_update_check():
+    try:
+        return jsonify({"ok": True, "update": updates.check_for_update()})
+    except Exception as exc:
+        return json_error(f"Update check failed: {exc}", 502)
+
+
+@app.post("/api/updates/download")
+def api_update_download():
+    payload = request.get_json(silent=True) or {}
+    if not updates.valid_token(payload):
+        return json_error("Invalid update action token", 403)
+    try:
+        return jsonify({"ok": True, "update": updates.start_download()})
+    except Exception as exc:
+        return json_error(str(exc))
+
+
+@app.post("/api/updates/apply")
+def api_update_apply():
+    payload = request.get_json(silent=True) or {}
+    if not updates.valid_token(payload):
+        return json_error("Invalid update action token", 403)
+    try:
+        return jsonify({"ok": True, "update": updates.apply_update()})
+    except Exception as exc:
+        return json_error(str(exc))
+
+
+@app.get("/api/updates/whats-new")
+def api_update_whats_new():
+    return jsonify({"ok": True, "pending": updates.pending_whats_new()})
+
+
+@app.post("/api/updates/whats-new/dismiss")
+def api_update_whats_new_dismiss():
+    updates.dismiss_whats_new()
+    return jsonify({"ok": True})
 
 
 @app.get("/api/overview")

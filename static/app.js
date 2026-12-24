@@ -10,6 +10,8 @@ const state = {
   settings: {},
   status: {},
   connections: {},
+  update: null,
+  updatePoll: null,
   watchedJobs: new Set(),
   loading: false,
 };
@@ -166,6 +168,15 @@ function fmtPct(value) {
   return `${Number(value).toFixed(1)}%`;
 }
 
+function fmtBytes(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '-';
+  const n = Number(value);
+  if (n >= 1024 * 1024 * 1024) return `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
+  if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${Math.round(n)} B`;
+}
+
 function fmtDuration(seconds) {
   if (seconds === null || seconds === undefined || Number.isNaN(Number(seconds))) return '-';
   const total = Math.max(0, Math.round(Number(seconds)));
@@ -264,7 +275,7 @@ function updateUpdated() {
 async function loadAll(showSpinner = false) {
   if (showSpinner) setLoading(true, 'Loading data');
   try {
-    const [overview, analytics, videos, comparisons, calendar, insights, settings, jobs, status, connections] = await Promise.all([
+    const [overview, analytics, videos, comparisons, calendar, insights, settings, jobs, status, connections, update] = await Promise.all([
       api('/api/overview'),
       api('/api/analytics'),
       api('/api/videos'),
@@ -275,6 +286,7 @@ async function loadAll(showSpinner = false) {
       api('/api/jobs'),
       api('/api/status'),
       api('/api/connections'),
+      api('/api/updates/status'),
     ]);
     state.overview = overview;
     state.analytics = analytics.analytics || null;
@@ -286,6 +298,7 @@ async function loadAll(showSpinner = false) {
     state.jobs = jobs.jobs || [];
     state.status = status;
     state.connections = connections.connections || {};
+    state.update = update.update || null;
     renderAll();
     updateUpdated();
     setLoading(false, 'Ready');
@@ -675,12 +688,209 @@ function renderCalendar() {
   }).join('');
 }
 
+function updateNotesHtml(release, limit = 10) {
+  const notes = (release?.notes_summary || []).slice(0, limit);
+  if (!notes.length) return '<div class="muted small">Release notes will appear here after an update check.</div>';
+  return `<ul class="update-notes">${notes.map(line => `<li>${esc(line)}</li>`).join('')}</ul>`;
+}
+
+function renderUpdatePanel() {
+  const el = $('#updateContent');
+  if (!el) return;
+  const u = state.update || {};
+  const release = u.release || {};
+  const runtime = u.runtime || {};
+  const asset = u.asset || {};
+  const versionLabel = $('#currentVersionLabel');
+  if (versionLabel) versionLabel.textContent = `Version ${u.current_version || '-'}`;
+
+  const modeCopy = runtime.mode === 'installed'
+    ? 'Installed desktop app'
+    : runtime.mode === 'portable'
+      ? 'Portable desktop app'
+      : 'Source checkout';
+  const canAuto = Boolean(runtime.can_auto_update && u.update_available);
+  const checkButton = u.status === 'downloading' || u.status === 'applying'
+    ? ''
+    : '<button type="button" class="btn ghost" data-update-action="check">Check for updates</button>';
+  let title = 'No update check yet';
+  let copy = 'Check GitHub for a newer Chaos Tracker release. Automatic installation is available in the packaged Windows app.';
+  let actions = checkButton;
+  let progress = '';
+  let tone = '';
+
+  if (u.status === 'downloading') {
+    const total = Number(u.total_bytes || asset.size || 0);
+    const done = Number(u.downloaded_bytes || 0);
+    const percent = total ? Math.min(100, done / total * 100) : 0;
+    title = `Downloading version ${u.latest_version || ''}`;
+    copy = `${fmtBytes(done)} of ${fmtBytes(total)} downloaded. Keep Chaos Tracker open while the update is verified.`;
+    progress = `<div class="update-progress"><span style="width:${percent.toFixed(1)}%"></span></div><div class="muted small">${percent.toFixed(0)}% complete</div>`;
+    actions = '';
+    tone = 'working';
+  } else if (u.status === 'ready') {
+    title = `Version ${u.latest_version} is ready to install`;
+    copy = 'The download passed SHA256 verification. Chaos Tracker will close, update itself, and reopen automatically.';
+    actions = `<button type="button" class="btn primary" data-update-action="apply">Install and restart</button>${checkButton}`;
+    tone = 'good';
+  } else if (u.status === 'applying') {
+    title = 'Installing update';
+    copy = 'The update helper is taking over. Chaos Tracker will close and reopen when the new version is ready.';
+    tone = 'working';
+    actions = '';
+  } else if (u.status === 'error') {
+    title = 'Update download failed';
+    copy = u.error || 'The update could not be downloaded.';
+    actions = `${checkButton}${u.update_available && runtime.can_auto_update ? '<button type="button" class="btn primary" data-update-action="download">Try download again</button>' : ''}`;
+    tone = 'bad';
+  } else if (u.update_available) {
+    title = `Version ${u.latest_version} is available`;
+    copy = `You are running ${u.current_version}. ${asset.name ? `Update package: ${asset.name} · ${fmtBytes(asset.size)}.` : ''}`;
+    actions = `${checkButton}${canAuto
+      ? '<button type="button" class="btn primary" data-update-action="download">Download update</button>'
+      : `<a class="btn primary" href="${esc(release.html_url || u.release_page_url)}" target="_blank" rel="noopener">Download manually</a>`}`;
+    tone = 'good';
+  } else if (u.latest_version) {
+    title = 'Chaos Tracker is up to date';
+    copy = `Version ${u.current_version} is the latest public release. Last checked ${fmtDate(u.checked_at)}.`;
+    tone = 'good';
+  }
+
+  if (!runtime.frozen && u.update_available) {
+    copy += ' This source checkout cannot replace itself, so use the manual download or pull the updated source.';
+  } else if (runtime.frozen && !runtime.updater_present) {
+    copy += ' This copy does not include the update helper, so install the newest release manually once to enable future automatic updates.';
+  }
+
+  const failure = u.last_update_error?.error
+    ? `<div class="update-failure"><strong>Last updater error:</strong> ${esc(u.last_update_error.error)}</div>`
+    : '';
+  const releasePanel = release.version ? `
+    <div class="update-release-panel">
+      <div class="update-release-head">
+        <div>
+          <span class="section-kicker">Release</span>
+          <h3>${esc(release.name || `Version ${release.version}`)}</h3>
+        </div>
+        ${pill(release.version, tone === 'bad' ? 'red' : tone === 'good' ? 'green' : 'blue')}
+      </div>
+      <div class="muted small">Published ${fmtDate(release.published_at)} · <a href="${esc(release.html_url || u.release_page_url)}" target="_blank" rel="noopener">view on GitHub</a></div>
+      ${updateNotesHtml(release)}
+    </div>` : '';
+
+  el.innerHTML = `
+    <div class="update-layout ${releasePanel ? '' : 'single'}">
+      <div class="update-status-card ${tone}">
+        <div class="update-mode">${esc(modeCopy)}</div>
+        <h3>${esc(title)}</h3>
+        <p>${esc(copy)}</p>
+        ${progress}
+        <div class="detail-actions update-actions">${actions}</div>
+        ${failure}
+      </div>
+      ${releasePanel}
+    </div>`;
+}
+
+async function refreshUpdateStatus() {
+  const data = await api('/api/updates/status');
+  state.update = data.update || null;
+  renderUpdatePanel();
+}
+
+function startUpdatePolling() {
+  if (state.updatePoll) return;
+  state.updatePoll = setInterval(async () => {
+    try {
+      await refreshUpdateStatus();
+      if (!['downloading', 'applying'].includes(state.update?.status)) {
+        clearInterval(state.updatePoll);
+        state.updatePoll = null;
+      }
+    } catch {
+      clearInterval(state.updatePoll);
+      state.updatePoll = null;
+    }
+  }, 1000);
+}
+
+async function checkForUpdates() {
+  try {
+    const data = await api('/api/updates/check', { method: 'POST', body: {} });
+    state.update = data.update || null;
+    renderUpdatePanel();
+    toast(state.update?.update_available ? `Version ${state.update.latest_version} is available` : 'Chaos Tracker is up to date');
+  } catch (err) {
+    toast(err.message, 'bad');
+  }
+}
+
+async function downloadUpdate() {
+  try {
+    const data = await api('/api/updates/download', {
+      method: 'POST',
+      body: { token: state.update?.action_token },
+    });
+    state.update = data.update || null;
+    renderUpdatePanel();
+    startUpdatePolling();
+  } catch (err) {
+    toast(err.message, 'bad');
+  }
+}
+
+async function applyDownloadedUpdate() {
+  if (!confirm('Install the downloaded update now? Chaos Tracker will close and reopen automatically.')) return;
+  try {
+    const data = await api('/api/updates/apply', {
+      method: 'POST',
+      body: { token: state.update?.action_token },
+    });
+    state.update = data.update || null;
+    renderUpdatePanel();
+    toast('Updater started. Chaos Tracker will restart shortly.');
+  } catch (err) {
+    toast(err.message, 'bad');
+  }
+}
+
+async function showPendingWhatsNew() {
+  try {
+    const data = await api('/api/updates/whats-new');
+    const pending = data.pending;
+    if (!pending) return;
+    const notes = (pending.notes_summary || []).slice(0, 10).map(line => `<li>${esc(line)}</li>`).join('');
+    openModal(`
+      <div class="modal-head">
+        <div class="update-badge">v${esc(pending.version || '')}</div>
+        <div style="flex:1">
+          <h2 class="modal-title">Chaos Tracker updated</h2>
+          <div class="modal-sub">${pending.previous_version ? `Version ${esc(pending.previous_version)} to ` : ''}version ${esc(pending.version || '')} is now installed.</div>
+        </div>
+      </div>
+      <div class="update-whats-new">
+        <h3>What was added</h3>
+        ${notes ? `<ul class="update-notes">${notes}</ul>` : `<div class="muted">Release notes are available on GitHub.</div>`}
+      </div>
+      <div class="detail-actions">
+        <button type="button" class="btn primary" id="whatsNewDone">Start using it</button>
+        ${pending.html_url ? `<a class="btn ghost" href="${esc(pending.html_url)}" target="_blank" rel="noopener">Full release notes</a>` : ''}
+      </div>
+    `);
+    $('#whatsNewDone')?.addEventListener('click', closeModal);
+    api('/api/updates/whats-new/dismiss', { method: 'POST', body: {} }).catch(() => {});
+  } catch {
+    // Update notes are optional; never block startup for them.
+  }
+}
+
 function renderSettings() {
   const s = state.settings || {};
   if ($('#maxVideos') && document.activeElement !== $('#maxVideos')) $('#maxVideos').value = s.max_videos_per_channel ?? 100;
   if ($('#autoRefresh') && document.activeElement !== $('#autoRefresh')) $('#autoRefresh').value = s.auto_refresh_minutes ?? 30;
   if ($('#calendarPath') && document.activeElement !== $('#calendarPath')) $('#calendarPath').value = s.clip_calendar_path ?? '';
   if ($('#formatRules') && document.activeElement !== $('#formatRules')) $('#formatRules').value = s.format_rules ?? '';
+  renderUpdatePanel();
   const source = $('#sourceStatus');
   if (!source) return;
   source.innerHTML = `
@@ -1027,7 +1237,7 @@ function switchView(view) {
     analytics: ['Analytics', 'Deeper format, timing, momentum, distribution, and audience-quality signals.'],
     compare: ['Compare', 'TikTok versus YouTube results for the same clips.'],
     calendar: ['Calendar', 'Scheduled posts connected to measured performance.'],
-    settings: ['Settings', 'Collectors, account access, sync jobs, and local data sources.'],
+    settings: ['Settings', 'App updates, collectors, account access, sync jobs, and local data sources.'],
   };
   $('#pageTitle').textContent = titles[view][0];
   $('#pageSubtitle').textContent = titles[view][1];
@@ -1040,6 +1250,14 @@ function bindEvents() {
     $('#' + id)?.addEventListener('change', renderLeaderboard);
   });
   $('#calendarFilter')?.addEventListener('change', renderCalendar);
+  $('#updateContent')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-update-action]');
+    if (!button) return;
+    const action = button.dataset.updateAction;
+    if (action === 'check') checkForUpdates();
+    if (action === 'download') downloadUpdate();
+    if (action === 'apply') applyDownloadedUpdate();
+  });
   $('#modalClose').addEventListener('click', closeModal);
   $('#modalBackdrop').addEventListener('click', event => {
     if (event.target === $('#modalBackdrop')) closeModal();
@@ -1159,5 +1377,6 @@ bindEvents();
 const initialView = window.location.hash.slice(1);
 if (['overview', 'leaderboard', 'analytics', 'compare', 'calendar', 'settings'].includes(initialView)) switchView(initialView);
 loadAll(true);
+showPendingWhatsNew();
 setInterval(pollJobs, 5000);
 setTimeout(pollJobs, 1000);

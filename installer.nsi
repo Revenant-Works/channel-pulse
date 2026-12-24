@@ -4,7 +4,7 @@
 !define APP_EXE "ChaosTracker.exe"
 !define APP_ID "ChaosTracker"
 !ifndef APP_VERSION
-  !define APP_VERSION "1.1.0"
+  !define APP_VERSION "1.2.0"
 !endif
 
 Name "${APP_NAME}"
@@ -28,6 +28,9 @@ ShowUninstDetails show
 
 Section "Install"
   SetOutPath "$INSTDIR"
+  RMDir /r "$INSTDIR\_internal"
+  Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\ChaosTrackerUpdater.exe"
   File /r "dist\ChaosTracker\*.*"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import copy
 import json
 import os
 import tempfile
 import unittest
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -11,6 +13,8 @@ import database as db
 import owner_youtube
 import security
 import services
+import updater
+import updates
 
 
 class TrackerSmokeTests(unittest.TestCase):
@@ -113,6 +117,76 @@ class TrackerSmokeTests(unittest.TestCase):
         detail = self.client.get("/api/videos/1").get_json()["video"]
         self.assertIn("likes_per_1000_views", detail)
         self.assertIn("channel_view_rank", detail)
+
+    def test_update_check_endpoint_summarizes_release_and_compares_versions(self):
+        release_body = "Update release.\n\n## Added\n- Automatic update checking\n\n## Windows x64 checksums\n```text\nSHA256 ChaosTracker-portable.zip\n" + "a" * 64 + "\n```"
+        fake_release = {
+            "tag": "v9.9.9",
+            "version": "9.9.9",
+            "name": "Test release",
+            "body": release_body,
+            "notes_summary": updates.summarize_release_notes(release_body),
+            "html_url": "https://example.com/release",
+            "published_at": "2026-01-01T00:00:00Z",
+            "assets": {
+                "ChaosTracker-portable.zip": {
+                    "name": "ChaosTracker-portable.zip",
+                    "size": 100,
+                    "download_url": "https://example.com/download.zip",
+                    "digest": "sha256:" + "a" * 64,
+                }
+            },
+        }
+        old_fetch = updates.fetch_latest_release
+        old_state = copy.deepcopy(updates.STATE)
+        updates.fetch_latest_release = lambda: fake_release
+        try:
+            response = self.client.post("/api/updates/check", json={})
+            self.assertEqual(response.status_code, 200)
+            update = response.get_json()["update"]
+            self.assertTrue(update["update_available"])
+            self.assertEqual(update["latest_version"], "9.9.9")
+            self.assertEqual(update["asset"]["digest"], "sha256:" + "a" * 64)
+            self.assertIn("Automatic update checking", update["release"]["notes_summary"])
+            self.assertNotIn("Added", update["release"]["notes_summary"])
+            self.assertNotIn("a" * 64, update["release"]["notes_summary"])
+            self.assertTrue(updates.version_key("1.10.0") > updates.version_key("1.9.9"))
+        finally:
+            updates.fetch_latest_release = old_fetch
+            updates.STATE.clear()
+            updates.STATE.update(old_state)
+
+    def test_whats_new_marker_is_returned_and_dismissed_once(self):
+        marker = db.DATA_DIR / "whats-new.json"
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(json.dumps({"version": "9.9.9", "notes_summary": ["Test update note"]}), encoding="utf-8")
+        response = self.client.get("/api/updates/whats-new")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["pending"]["version"], "9.9.9")
+        response = self.client.post("/api/updates/whats-new/dismiss", json={})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(self.client.get("/api/updates/whats-new").get_json()["pending"])
+
+    def test_portable_updater_replaces_install_tree(self):
+        root = Path(self.tmp.name) / "portable-test"
+        install = root / "ChaosTracker"
+        (install / "_internal").mkdir(parents=True)
+        (install / "ChaosTracker.exe").write_text("old", encoding="utf-8")
+        (install / "ChaosTrackerUpdater.exe").write_text("old updater", encoding="utf-8")
+        (install / "_internal" / "old.txt").write_text("old", encoding="utf-8")
+        (install / "user-note.txt").write_text("keep me", encoding="utf-8")
+        package = root / "update.zip"
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.writestr("ChaosTracker/ChaosTracker.exe", "new")
+            archive.writestr("ChaosTracker/ChaosTrackerUpdater.exe", "new updater")
+            archive.writestr("ChaosTracker/_internal/new.txt", "new")
+        updater.replace_portable_install(package, install)
+        self.assertEqual((install / "ChaosTracker.exe").read_text(encoding="utf-8"), "new")
+        self.assertEqual((install / "ChaosTrackerUpdater.exe").read_text(encoding="utf-8"), "new updater")
+        self.assertEqual((install / "user-note.txt").read_text(encoding="utf-8"), "keep me")
+        self.assertTrue((install / "_internal" / "new.txt").exists())
+        self.assertFalse((install / "_internal" / "old.txt").exists())
+        self.assertEqual(list(root.glob("*.update-backup-*")), [])
 
     def test_oauth_redirect_uri_follows_configured_port(self):
         old_port = os.environ.get("TRACKER_PORT")

@@ -5,6 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from version import APP_VERSION
+
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 
@@ -32,8 +34,8 @@ def main() -> int:
             "makensis.exe was not found. Install NSIS or place a portable copy under build_tools, "
             "or set MAKENSIS to its full path."
         )
-    print(f"Compiling installer with {makensis}...")
-    subprocess.run([makensis, "/V2", "installer.nsi"], cwd=ROOT, check=True)
+    print(f"Compiling installer {APP_VERSION} with {makensis}...")
+    subprocess.run([makensis, "/V2", f"/DAPP_VERSION={APP_VERSION}", "installer.nsi"], cwd=ROOT, check=True)
     output = DIST / "ChaosTrackerSetup.exe"
     if not output.exists():
         raise SystemExit(f"Installer was not created: {output}")

@@ -44,10 +44,31 @@ def main() -> int:
     print("Building desktop executable...")
     subprocess.run(args, cwd=ROOT, check=True)
 
+    print("Building update helper...")
+    updater_args = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--noconfirm",
+        "--clean",
+        "--windowed",
+        "--onefile",
+        "--name",
+        "ChaosTrackerUpdater",
+        "--icon",
+        "assets/icon.ico",
+        "updater.py",
+    ]
+    subprocess.run(updater_args, cwd=ROOT, check=True)
+
     app_dir = DIST / APP_NAME
     exe = app_dir / f"{APP_NAME}.exe"
     if not exe.exists():
         raise SystemExit(f"Expected executable was not created: {exe}")
+    updater_exe = DIST / "ChaosTrackerUpdater.exe"
+    if not updater_exe.exists():
+        raise SystemExit(f"Expected update helper was not created: {updater_exe}")
+    shutil.copy2(updater_exe, app_dir / updater_exe.name)
 
     zip_path = DIST / f"{APP_NAME}-portable.zip"
     if zip_path.exists():
@@ -57,9 +78,10 @@ def main() -> int:
         for path in app_dir.rglob("*"):
             if path.is_file():
                 archive.write(path, path.relative_to(DIST))
-    spec = ROOT / f"{APP_NAME}.spec"
-    if spec.exists():
-        spec.unlink()
+    for spec_name in (f"{APP_NAME}.spec", "ChaosTrackerUpdater.spec"):
+        spec = ROOT / spec_name
+        if spec.exists():
+            spec.unlink()
     print(f"Built {exe}")
     print(f"Built {zip_path}")
     return 0

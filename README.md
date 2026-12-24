@@ -23,6 +23,7 @@ Public website and downloads: **https://revenant-works.github.io/channel-pulse/*
   - shares and traffic sources
   - impressions and click-through rate after YouTube Reporting API bulk reports become available
 - Customizable local interface themes, accent colors, and density
+- Built-in release update checker with checksum-verified downloads, automatic Windows update/restart in packaged builds, and one-time release notes after updating
 - Local SQLite history so growth charts build over time
 
 ## Privacy and account model
@@ -42,6 +43,8 @@ Download the Windows installer or portable zip from the [latest GitHub release](
 The desktop app opens a native window. Its home page is the local landing page at `/`; the working dashboard is available from the **Open dashboard** button or directly at `/dashboard`.
 
 Portable and installer builds are unsigned unless you sign them yourself, so Windows SmartScreen may show a standard unknown-publisher warning.
+
+Packaged Windows builds include an **App updates** panel under **Settings**. It checks the public GitHub releases, shows the new version and release notes, verifies the download checksum, then closes, updates, and reopens the app. Portable builds are updated by replacing the portable program folder; installer builds are updated through the silent per-user installer. After the restart, Chaos Tracker shows the release notes once. Source checkouts can check for updates but use manual download or `git pull` instead of replacing themselves.
 
 ### Option 2: Run from source
 
