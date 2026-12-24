@@ -4,7 +4,7 @@
 !define APP_EXE "ChaosTracker.exe"
 !define APP_ID "ChaosTracker"
 !ifndef APP_VERSION
-  !define APP_VERSION "1.0.1"
+  !define APP_VERSION "1.1.0"
 !endif
 
 Name "${APP_NAME}"

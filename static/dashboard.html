@@ -34,9 +34,10 @@
         <nav class="nav" aria-label="Main navigation">
           <button class="nav-btn active" data-view="overview"><span>01</span>Overview</button>
           <button class="nav-btn" data-view="leaderboard"><span>02</span>Videos</button>
-          <button class="nav-btn" data-view="compare"><span>03</span>Compare</button>
-          <button class="nav-btn" data-view="calendar"><span>04</span>Calendar</button>
-          <button class="nav-btn" data-view="settings"><span>05</span>Settings</button>
+          <button class="nav-btn" data-view="analytics"><span>03</span>Analytics</button>
+          <button class="nav-btn" data-view="compare"><span>04</span>Compare</button>
+          <button class="nav-btn" data-view="calendar"><span>05</span>Calendar</button>
+          <button class="nav-btn" data-view="settings"><span>06</span>Settings</button>
         </nav>
 
         <div class="top-actions">
@@ -164,6 +165,76 @@
             </thead>
             <tbody></tbody>
           </table>
+        </div>
+      </section>
+
+      <section id="analytics" class="view">
+        <div class="metric-grid" id="analyticsMetrics"></div>
+        <div class="analytics-grid">
+          <div class="panel analytics-panel">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Platforms</span>
+                <h2>Platform split</h2>
+              </div>
+            </div>
+            <div id="platformBreakdown"></div>
+          </div>
+          <div class="panel analytics-panel">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Content mix</span>
+                <h2>Format performance</h2>
+              </div>
+            </div>
+            <div id="formatBreakdown"></div>
+          </div>
+          <div class="panel analytics-panel wide">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Timing</span>
+                <h2>Posting hour heatmap</h2>
+              </div>
+              <span class="muted small">Local publishing time · color by average views</span>
+            </div>
+            <div class="heatmap" id="hourHeatmap"></div>
+          </div>
+          <div class="panel analytics-panel">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Timing</span>
+                <h2>Weekday performance</h2>
+              </div>
+            </div>
+            <div id="weekdayPerformance"></div>
+          </div>
+          <div class="panel analytics-panel">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Packaging</span>
+                <h2>Length performance</h2>
+              </div>
+            </div>
+            <div id="durationPerformance"></div>
+          </div>
+          <div class="panel analytics-panel">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Lifecycle</span>
+                <h2>Age cohorts</h2>
+              </div>
+            </div>
+            <div id="agePerformance"></div>
+          </div>
+          <div class="panel analytics-panel wide">
+            <div class="panel-title">
+              <div>
+                <span class="section-kicker">Momentum</span>
+                <h2>What is moving, stalled, or overperforming</h2>
+              </div>
+            </div>
+            <div class="momentum-grid" id="momentumLists"></div>
+          </div>
         </div>
       </section>
 

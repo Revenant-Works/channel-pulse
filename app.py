@@ -130,6 +130,11 @@ def api_import_calendar():
     return jsonify({"ok": True, "imported": count, "matched": matched})
 
 
+@app.get("/api/analytics")
+def api_analytics():
+    return jsonify({"ok": True, "analytics": services.analytics()})
+
+
 @app.get("/api/insights")
 def api_insights():
     return jsonify({"ok": True, "insights": services.global_insights()})

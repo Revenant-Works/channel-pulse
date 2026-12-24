@@ -1,6 +1,7 @@
 const state = {
   view: 'overview',
   overview: null,
+  analytics: null,
   videos: [],
   comparisons: [],
   calendar: [],
@@ -263,8 +264,9 @@ function updateUpdated() {
 async function loadAll(showSpinner = false) {
   if (showSpinner) setLoading(true, 'Loading data');
   try {
-    const [overview, videos, comparisons, calendar, insights, settings, jobs, status, connections] = await Promise.all([
+    const [overview, analytics, videos, comparisons, calendar, insights, settings, jobs, status, connections] = await Promise.all([
       api('/api/overview'),
+      api('/api/analytics'),
       api('/api/videos'),
       api('/api/comparisons'),
       api('/api/calendar'),
@@ -275,6 +277,7 @@ async function loadAll(showSpinner = false) {
       api('/api/connections'),
     ]);
     state.overview = overview;
+    state.analytics = analytics.analytics || null;
     state.videos = videos.videos || [];
     state.comparisons = comparisons.comparisons || [];
     state.calendar = calendar.items || [];
@@ -297,6 +300,7 @@ async function loadAll(showSpinner = false) {
 
 function renderAll() {
   renderOverview();
+  renderAnalytics();
   renderLeaderboard();
   renderComparisons();
   renderCalendar();
@@ -381,6 +385,131 @@ function renderOverview() {
 
   $$('.channel-card').forEach(card => {
     card.addEventListener('click', () => openChannel(Number(card.dataset.channelId)));
+  });
+}
+
+function analyticsTable(headers, rows) {
+  if (!rows.length) return '<div class="analytics-empty">No data yet.</div>';
+  return `<table class="analytics-table"><thead><tr>${headers.map(h => `<th class="${h.num ? 'num' : ''}">${esc(h.label)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+function renderBarList(target, rows, valueKey = 'average_views') {
+  const el = $('#' + target);
+  if (!el) return;
+  const visible = (rows || []).filter(row => row.count > 0);
+  if (!visible.length) {
+    el.innerHTML = '<div class="analytics-empty">Publish and sync videos to build this view.</div>';
+    return;
+  }
+  const max = Math.max(...visible.map(row => Number(row[valueKey]) || 0), 1);
+  el.innerHTML = `<div class="stat-bar-list">${visible.map(row => {
+    const value = Number(row[valueKey]) || 0;
+    const width = Math.max(2, Math.min(100, (value / max) * 100));
+    return `<div class="stat-bar-row" title="${esc(row.count)} posts · ${fmtInt(row.total_views)} total views">
+      <span class="stat-bar-label">${esc(row.label)}</span>
+      <span class="stat-bar-track"><span class="stat-bar-fill" style="width:${width}%"></span></span>
+      <span class="stat-bar-value">${fmtNum(value)}</span>
+      <span class="stat-bar-sub">${esc(row.count)} post${row.count === 1 ? '' : 's'} · ${fmtNum(row.total_views)} total · ${fmtPct(row.weighted_engagement)} engagement</span>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function analyticsVideoButton(video, metric) {
+  return `<button type="button" class="analytics-video" data-video-id="${Number(video.id)}">
+    <span class="analytics-video-title">${esc(video.title || video.platform_video_id)}</span>
+    <span class="analytics-video-meta"><span>${esc(video.platform || '')}</span><strong>${esc(metric)}</strong></span>
+  </button>`;
+}
+
+function renderAnalytics() {
+  const analytics = state.analytics;
+  const metricsEl = $('#analyticsMetrics');
+  if (!metricsEl) return;
+  if (!analytics || !analytics.summary) {
+    metricsEl.innerHTML = '';
+    return;
+  }
+  const summary = analytics.summary;
+  const cadence = analytics.cadence || {};
+  if (!summary.count) {
+    metricsEl.innerHTML = '';
+    $('#platformBreakdown').innerHTML = '<div class="analytics-empty">Add and sync channels to unlock deeper analytics.</div>';
+    $('#formatBreakdown').innerHTML = '';
+    $('#hourHeatmap').innerHTML = '';
+    $('#weekdayPerformance').innerHTML = '';
+    $('#durationPerformance').innerHTML = '';
+    $('#agePerformance').innerHTML = '';
+    $('#momentumLists').innerHTML = '';
+    return;
+  }
+  metricsEl.innerHTML = [
+    metricCard('Collected views', fmtNum(summary.total_views), `${fmtDelta(summary.views_24h_delta)} measured in 24h`),
+    metricCard('Median video', fmtNum(summary.median_views), `P90 ${fmtNum(summary.p90_views)}`),
+    metricCard('Weighted engagement', fmtPct(summary.weighted_engagement), `${fmtNum(summary.total_interactions)} interactions`),
+    metricCard('Posts / week', Number(cadence.posts_per_week_28d || 0).toFixed(1), `${fmtNum(cadence.posts_last_7d || 0)} in last 7d`),
+    metricCard('Mature low-view', `${fmtNum(summary.low_view_count)}/${fmtNum(summary.mature_count)}`, 'under 10 views after 24h'),
+    metricCard('Top-video share', fmtPct(summary.top_video_share), `${fmtNum(summary.zero_view_count)} zero-view videos`),
+  ].join('');
+
+  const platformRows = (analytics.platforms || []).map(row => `<tr>
+    <td>${platformBadge(row.label)}</td>
+    <td class="num">${fmtInt(row.count)}</td>
+    <td class="num">${fmtNum(row.total_views)}</td>
+    <td class="num">${fmtNum(row.average_views)}</td>
+    <td class="num">${fmtNum(row.median_views)}</td>
+    <td class="num">${fmtPct(row.weighted_engagement)}</td>
+    <td class="num">${fmtDelta(row.views_24h_delta)}</td>
+  </tr>`);
+  $('#platformBreakdown').innerHTML = analyticsTable([
+    { label: 'Platform' }, { label: 'Posts', num: true }, { label: 'Views', num: true }, { label: 'Avg', num: true },
+    { label: 'Median', num: true }, { label: 'Engagement', num: true }, { label: '24h', num: true },
+  ], platformRows);
+
+  const formatRows = (analytics.formats || []).filter(row => row.count > 0).slice(0, 10).map(row => `<tr>
+    <td><strong>${esc(row.label)}</strong>${row.best_video ? `<div class="muted small">best: ${esc((row.best_video.title || '').slice(0, 42))}</div>` : ''}</td>
+    <td class="num">${fmtInt(row.count)}</td>
+    <td class="num">${fmtNum(row.total_views)}</td>
+    <td class="num">${fmtNum(row.average_views)}</td>
+    <td class="num">${fmtPct(row.weighted_engagement)}</td>
+    <td class="num">${fmtPct(row.view_share)}</td>
+  </tr>`);
+  $('#formatBreakdown').innerHTML = analyticsTable([
+    { label: 'Format' }, { label: 'Posts', num: true }, { label: 'Views', num: true }, { label: 'Avg', num: true },
+    { label: 'Engagement', num: true }, { label: 'Share', num: true },
+  ], formatRows);
+
+  const hours = analytics.hours || [];
+  const activeHours = hours.filter(row => row.count > 0);
+  const maxHourAvg = Math.max(...activeHours.map(row => row.average_views || 0), 1);
+  $('#hourHeatmap').innerHTML = hours.map(row => {
+    const strength = row.count ? Math.pow((row.average_views || 0) / maxHourAvg, 0.62) : 0;
+    const heat = Math.max(0.08, Math.min(0.92, strength)).toFixed(2);
+    return `<div class="heat-cell ${row.count ? '' : 'empty'}" style="--heat:${row.count ? heat : 0}" title="${esc(row.count)} posts · avg ${fmtNum(row.average_views)} · total ${fmtNum(row.total_views)}">
+      <div class="heat-inner">
+        <span class="heat-hour">${esc(row.label)}</span>
+        <span class="heat-value">${row.count ? fmtNum(row.average_views) : '-'}</span>
+        <span class="heat-count">${row.count ? `${row.count} post${row.count === 1 ? '' : 's'}` : 'no posts'}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  renderBarList('weekdayPerformance', analytics.weekdays || [], 'average_views');
+  renderBarList('durationPerformance', analytics.durations || [], 'average_views');
+  renderBarList('agePerformance', analytics.ages || [], 'total_views');
+
+  const momentum = analytics.momentum || {};
+  const columns = [
+    ['fastest_rising', 'Rising now', v => `+${fmtNum(v.views_24h_delta)}/24h`],
+    ['stalled', 'Stalled', v => `${fmtNum(v.views)} views`],
+    ['underperforming', 'Below baseline', v => `${Number(v.outlier_score || 0).toFixed(1)}× median`],
+    ['engagement_leaders', 'Engagement leaders', v => fmtPct(v.engagement_rate)],
+  ];
+  $('#momentumLists').innerHTML = columns.map(([key, title, metric]) => {
+    const rows = momentum[key] || [];
+    return `<div class="momentum-column"><h3>${esc(title)}</h3>${rows.length ? rows.map(v => analyticsVideoButton(v, metric(v))).join('') : '<div class="analytics-empty">No videos in this group yet.</div>'}</div>`;
+  }).join('');
+  $('#momentumLists').querySelectorAll('[data-video-id]').forEach(el => {
+    el.addEventListener('click', () => openVideo(Number(el.dataset.videoId)));
   });
 }
 
@@ -706,6 +835,11 @@ async function openChannel(channelId) {
     const viewPoints = snaps.map(s => ({ x: s.captured_at, y: s.total_views }));
     const insightHtml = (data.insights || []).map(i => `<div class="insight-card ${esc(i.severity || '')}"><div class="insight-title">${esc(i.title)}</div><div class="insight-body">${esc(i.body)}</div></div>`).join('');
     const topVideos = [...videos].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 20);
+    const depth = data.analytics || {};
+    const depthSummary = depth.summary || {};
+    const cadence = depth.cadence || {};
+    const topFormat = [...(depth.formats || [])].filter(row => row.count > 0).sort((a, b) => (b.average_views || 0) - (a.average_views || 0))[0];
+    const bestHour = [...(depth.hours || [])].filter(row => row.count > 0).sort((a, b) => (b.average_views || 0) - (a.average_views || 0))[0];
     openModal(`
       <div class="modal-head">
         ${thumb({ thumbnail_url: c.avatar_url, title: c.display_name }, 'avatar')}
@@ -726,6 +860,10 @@ async function openChannel(channelId) {
         ${metricCard('Total views', fmtNum(c.total_views), `${fmtDelta(c.views_7d_delta)} / 7d`)}
         ${metricCard('Videos', fmtNum(c.video_count), `${fmtNum(c.videos_collected)} collected`)}
         ${metricCard('Avg engagement', fmtPct(c.average_engagement), `median ${fmtNum(c.median_views)} views`)}
+        ${metricCard('Posts / week', Number(cadence.posts_per_week_28d || 0).toFixed(1), `${fmtNum(cadence.active_days_last_28d || 0)} active days / 28d`)}
+        ${metricCard('P90 video', fmtNum(depthSummary.p90_views || 0), `P75 ${fmtNum(depthSummary.p75_views || 0)}`)}
+        ${metricCard('Best hour', bestHour ? esc(bestHour.label) : '-', bestHour ? `avg ${fmtNum(bestHour.average_views)} across ${fmtNum(bestHour.count)}` : 'needs more posts')}
+        ${metricCard('Top format', topFormat ? esc(topFormat.label) : '-', topFormat ? `avg ${fmtNum(topFormat.average_views)} views` : 'unlabeled or no posts')}
       </div>
       ${ownerSummaryHtml}
       <div class="modal-grid">
@@ -772,6 +910,11 @@ async function openVideo(videoId) {
     const v = data.video;
     const snapshots = data.snapshots || [];
     const points = snapshots.map(s => ({ x: s.captured_at, y: s.views }));
+    const likePoints = snapshots.map(s => ({ x: s.captured_at, y: s.likes }));
+    const deltaPoints = snapshots.map((s, index) => {
+      if (!index) return null;
+      return { x: s.captured_at, y: (s.views || 0) - (snapshots[index - 1].views || 0) };
+    }).filter(Boolean);
     const link = data.calendar_link;
     const owner = data.owner_snapshot;
     const ownerRaw = parseOwnerRaw(owner);
@@ -809,13 +952,25 @@ async function openVideo(videoId) {
         ${metricCard('Likes', fmtInt(v.likes), `${fmtNum(v.comments)} comments`)}
         ${metricCard('Engagement', fmtPct(v.engagement_rate), `${fmtNum(v.interactions)} interactions`)}
         ${metricCard('Velocity', esc(fmtVelocity(v)), v.outlier_confident ? `${Number(v.outlier_score || 0).toFixed(1)}× channel median` : 'early channel baseline')}
+        ${metricCard('7d growth', fmtDelta(v.views_7d_delta), v.views_7d_delta === null || v.views_7d_delta === undefined ? 'needs older snapshot' : 'measured views')}
+        ${metricCard('Since tracking', fmtDelta(v.views_since_tracking), `${fmtNum(v.snapshot_count || 0)} snapshots`)}
+        ${metricCard('Likes / 1K views', Number(v.likes_per_1000_views || 0).toFixed(1), `${Number(v.comments_per_1000_views || 0).toFixed(1)} comments / 1K`)}
+        ${metricCard('Channel rank', v.channel_view_rank ? `#${fmtNum(v.channel_view_rank)}` : '-', v.channel_video_count ? `of ${fmtNum(v.channel_video_count)} · beats ${Math.round(v.channel_view_percentile || 0)}%` : 'no channel baseline')}
       </div>
       ${ownerHtml}
       <div class="modal-grid">
         <div class="chart-panel"><h3>Views since tracking</h3>${chartSvg(points, cssVar('--accent', '#6d7cff'))}</div>
+        <div class="chart-panel"><h3>Views gained per sync</h3>${chartSvg(deltaPoints, cssVar('--good', '#57f287'))}</div>
+        <div class="chart-panel"><h3>Likes since tracking</h3>${chartSvg(likePoints, cssVar('--purple', '#c4a5ff'))}</div>
         <div>
           <h3>Caption / description</h3>
           <div class="caption-box">${esc(v.caption || v.title || 'No caption available')}</div>
+          <div class="caption-box" style="margin-top:9px">
+            First tracked: ${fmtDate(v.first_tracked_at)}<br>
+            Tracking span: ${v.tracking_hours ? `${Number(v.tracking_hours).toFixed(1)}h` : '-'}<br>
+            Likes gained since tracking: ${fmtNum(v.likes_since_tracking || 0)}<br>
+            Comments gained since tracking: ${fmtNum(v.comments_since_tracking || 0)}
+          </div>
         </div>
       </div>
       ${link ? `<div class="section-head"><h2>Posting context</h2></div>
@@ -869,6 +1024,7 @@ function switchView(view) {
   const titles = {
     overview: ['Overview', 'Audience, views, posting performance, and cross-platform results.'],
     leaderboard: ['Videos', 'Every tracked public video, ranked by performance.'],
+    analytics: ['Analytics', 'Deeper format, timing, momentum, distribution, and audience-quality signals.'],
     compare: ['Compare', 'TikTok versus YouTube results for the same clips.'],
     calendar: ['Calendar', 'Scheduled posts connected to measured performance.'],
     settings: ['Settings', 'Collectors, account access, sync jobs, and local data sources.'],
@@ -1001,7 +1157,7 @@ function bindEvents() {
 bindAppearance();
 bindEvents();
 const initialView = window.location.hash.slice(1);
-if (['overview', 'leaderboard', 'compare', 'calendar', 'settings'].includes(initialView)) switchView(initialView);
+if (['overview', 'leaderboard', 'analytics', 'compare', 'calendar', 'settings'].includes(initialView)) switchView(initialView);
 loadAll(true);
 setInterval(pollJobs, 5000);
 setTimeout(pollJobs, 1000);

@@ -11,7 +11,9 @@ Public website and downloads: **https://revenant-works.github.io/channel-pulse/*
 - Track multiple YouTube and TikTok channels by URL or handle
 - Channel followers/subscribers, total views, video count, and growth snapshots
 - Video views, likes, comments, saves/reposts where publicly exposed, velocity, engagement, and outlier detection
-- Sortable video leaderboard and detailed per-video analytics
+- Deep analytics for platform splits, content formats, posting hours, weekdays, video length, age cohorts, momentum, stalled posts, and engagement leaders
+- Sortable video leaderboard and detailed per-video analytics with channel rank, tracking gains, per-sync growth, and interaction rates
+- Channel-level cadence, percentile, best-hour, best-format, and posting-consistency metrics
 - Cross-platform comparison when the same posting appears on YouTube and TikTok
 - Optional posting-calendar import from a JSON file you configure
 - Optional YouTube owner analytics through explicit Google OAuth:

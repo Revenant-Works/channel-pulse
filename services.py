@@ -520,7 +520,7 @@ def channel_detail(channel_id: int) -> dict:
             ORDER BY ocd.report_date ASC
             """,
         )
-    return {"channel": summary, "videos": videos, "snapshots": snapshots, "owner_snapshots": owner_snapshots, "owner_daily": owner_daily, "insights": channel_insights(channel_id, videos)}
+    return {"channel": summary, "videos": videos, "snapshots": snapshots, "owner_snapshots": owner_snapshots, "owner_daily": owner_daily, "insights": channel_insights(channel_id, videos), "analytics": video_collection_analytics(videos)}
 
 
 def channel_insights(channel_id: int, videos: list[dict] | None = None) -> list[dict]:
@@ -599,7 +599,277 @@ def video_detail(video_id: int) -> dict:
             "SELECT * FROM owner_video_metrics WHERE platform_video_id=? ORDER BY captured_at DESC,id DESC LIMIT 1",
             (video.get("platform_video_id"),),
         )
+    if snapshots:
+        first = snapshots[0]
+        latest = snapshots[-1]
+        first_time = parse_iso(first.get("captured_at"))
+        now = datetime.now(timezone.utc)
+        tracking_hours = max((now - first_time).total_seconds() / 3600, 0) if first_time else 0
+        enriched.update({
+            "snapshot_count": len(snapshots),
+            "first_tracked_at": first.get("captured_at"),
+            "tracking_hours": tracking_hours,
+            "first_tracked_views": metric_value(first, "views"),
+            "likes_since_tracking": metric_value(latest, "likes") - metric_value(first, "likes"),
+            "comments_since_tracking": metric_value(latest, "comments") - metric_value(first, "comments"),
+            "views_per_tracking_day": (enriched["views_since_tracking"] / max(tracking_hours / 24, 0.1)) if tracking_hours else None,
+        })
+    if enriched.get("views"):
+        enriched.update({
+            "likes_per_1000_views": enriched["likes"] / enriched["views"] * 1000,
+            "comments_per_1000_views": enriched["comments"] / enriched["views"] * 1000,
+            "shares_saves_per_1000_views": (enriched["shares"] + enriched["saves"]) / enriched["views"] * 1000,
+        })
+    else:
+        enriched.update({
+            "likes_per_1000_views": 0,
+            "comments_per_1000_views": 0,
+            "shares_saves_per_1000_views": 0,
+        })
+    siblings = list_videos(int(video["channel_id"]))
+    ranked = sorted(siblings, key=lambda item: item.get("views") or 0, reverse=True)
+    total = len(ranked)
+    for index, sibling in enumerate(ranked, start=1):
+        if int(sibling["id"]) == int(video_id):
+            enriched["channel_view_rank"] = index
+            enriched["channel_video_count"] = total
+            break
+    if total:
+        beaten = sum(
+            1 for sibling in ranked
+            if int(sibling["id"]) != int(video_id) and (sibling.get("views") or 0) < (enriched.get("views") or 0)
+        )
+        enriched["channel_view_percentile"] = beaten / max(total - 1, 1) * 100
     return {"video": enriched, "snapshots": snapshots, "calendar_link": link, "owner_snapshot": owner_snapshot}
+
+
+def percentile(values: list[float], percent: float) -> float | None:
+    vals = sorted(float(v) for v in values if v is not None)
+    if not vals:
+        return None
+    if len(vals) == 1:
+        return vals[0]
+    position = (len(vals) - 1) * percent / 100
+    lower = int(position)
+    upper = min(lower + 1, len(vals) - 1)
+    fraction = position - lower
+    return vals[lower] + (vals[upper] - vals[lower]) * fraction
+
+
+def compact_video(video: dict) -> dict:
+    keys = (
+        "id", "platform", "platform_video_id", "url", "title", "caption", "published_at", "duration",
+        "thumbnail_url", "local_clip_id", "format_label", "channel_id", "channel_handle", "channel_name",
+        "views", "likes", "comments", "shares", "saves", "interactions", "engagement_rate",
+        "views_24h_delta", "views_7d_delta", "views_since_tracking", "views_per_hour", "views_per_day",
+        "outlier_score", "outlier_confident", "age_hours",
+    )
+    return {key: video.get(key) for key in keys}
+
+
+def aggregate_videos(videos: list[dict]) -> dict:
+    count = len(videos)
+    views = [v.get("views") or 0 for v in videos]
+    engagement = [v.get("engagement_rate") or 0 for v in videos]
+    velocities = [v.get("views_per_hour") for v in videos if v.get("views_per_hour") is not None]
+    interactions = sum(v.get("interactions") or 0 for v in videos)
+    total_views = sum(views)
+    likes = sum(v.get("likes") or 0 for v in videos)
+    comments = sum(v.get("comments") or 0 for v in videos)
+    shares_saves = sum((v.get("shares") or 0) + (v.get("saves") or 0) for v in videos)
+    measured_24h = [v for v in videos if v.get("views_24h_delta") is not None]
+    measured_7d = [v for v in videos if v.get("views_7d_delta") is not None]
+    mature = [v for v in videos if (v.get("age_hours") or 0) >= 24]
+    top_views = max(views, default=0)
+    return {
+        "count": count,
+        "total_views": total_views,
+        "total_likes": likes,
+        "total_comments": comments,
+        "total_shares_saves": shares_saves,
+        "total_interactions": interactions,
+        "average_views": statistics.mean(views) if views else 0,
+        "median_views": statistics.median(views) if views else 0,
+        "p75_views": percentile(views, 75) or 0,
+        "p90_views": percentile(views, 90) or 0,
+        "top_views": top_views,
+        "top_video_share": (top_views / total_views * 100) if total_views else 0,
+        "average_engagement": statistics.mean(engagement) if engagement else 0,
+        "weighted_engagement": (interactions / total_views * 100) if total_views else 0,
+        "average_views_per_hour": statistics.mean(velocities) if velocities else 0,
+        "median_views_per_hour": statistics.median(velocities) if velocities else 0,
+        "views_24h_delta": sum(v.get("views_24h_delta") or 0 for v in measured_24h),
+        "views_7d_delta": sum(v.get("views_7d_delta") or 0 for v in measured_7d),
+        "measured_24h_count": len(measured_24h),
+        "measured_7d_count": len(measured_7d),
+        "zero_view_count": sum(1 for v in videos if not (v.get("views") or 0)),
+        "low_view_count": sum(1 for v in mature if (v.get("views") or 0) < 10),
+        "mature_count": len(mature),
+        "calendar_linked_count": sum(1 for v in videos if v.get("local_clip_id")),
+    }
+
+
+def stat_group(label, videos: list[dict], total_views: int) -> dict:
+    result = aggregate_videos(videos)
+    result["label"] = label
+    result["view_share"] = (result["total_views"] / total_views * 100) if total_views else 0
+    best = max(videos, key=lambda v: v.get("views") or 0, default=None)
+    result["best_video"] = compact_video(best) if best else None
+    return result
+
+
+def grouped_video_stats(videos: list[dict], keyfunc) -> list[dict]:
+    total_views = sum(v.get("views") or 0 for v in videos)
+    groups = {}
+    for video in videos:
+        key = keyfunc(video) or "Unknown"
+        groups.setdefault(key, []).append(video)
+    rows = [stat_group(label, vals, total_views) for label, vals in groups.items()]
+    rows.sort(key=lambda row: (row["total_views"], row["count"]), reverse=True)
+    return rows
+
+
+def local_publish_time(video: dict) -> datetime | None:
+    published = parse_iso(video.get("published_at"))
+    return published.astimezone() if published else None
+
+
+def duration_bucket(video: dict) -> str:
+    duration = video.get("duration")
+    if duration is None:
+        return "Unknown length"
+    duration = float(duration)
+    if duration < 20:
+        return "Under 20s"
+    if duration < 30:
+        return "20-30s"
+    if duration < 45:
+        return "30-45s"
+    if duration < 60:
+        return "45-60s"
+    return "60s+"
+
+
+def age_bucket(video: dict) -> str:
+    hours = video.get("age_hours")
+    if hours is None:
+        return "Unknown age"
+    if hours < 24:
+        return "First 24h"
+    if hours < 72:
+        return "1-3 days"
+    if hours < 168:
+        return "3-7 days"
+    if hours < 336:
+        return "1-2 weeks"
+    return "2+ weeks"
+
+
+def ordered_group_rows(videos: list[dict], keyfunc, labels: list[str]) -> list[dict]:
+    total_views = sum(v.get("views") or 0 for v in videos)
+    groups = {label: [] for label in labels}
+    for video in videos:
+        label = keyfunc(video)
+        if label in groups:
+            groups[label].append(video)
+    return [stat_group(label, groups[label], total_views) for label in labels]
+
+
+def posting_cadence(videos: list[dict]) -> dict:
+    now = datetime.now().astimezone()
+    published = sorted((dt for dt in (local_publish_time(v) for v in videos) if dt), reverse=True)
+    dates = {dt.date() for dt in published}
+    last7 = [dt for dt in published if (now - dt).days < 7]
+    last28 = [dt for dt in published if (now - dt).days < 28]
+    gaps = []
+    for newer, older in zip(published, published[1:]):
+        gaps.append((newer.date() - older.date()).days)
+    latest = published[0] if published else None
+    return {
+        "posts_last_7d": len(last7),
+        "posts_last_28d": len(last28),
+        "active_days_last_7d": len({dt.date() for dt in last7}),
+        "active_days_last_28d": len({dt.date() for dt in last28}),
+        "posts_per_week_28d": len(last28) / 4,
+        "active_posting_days": len(dates),
+        "longest_gap_days": max(gaps, default=0),
+        "days_since_latest_post": (now.date() - latest.date()).days if latest else None,
+    }
+
+
+def video_collection_analytics(videos: list[dict]) -> dict:
+    summary = aggregate_videos(videos)
+    total_views = summary["total_views"]
+    hours = []
+    for hour in range(24):
+        vals = [v for v in videos if (dt := local_publish_time(v)) and dt.hour == hour]
+        row = stat_group(f"{hour:02d}:00", vals, total_views)
+        row["hour"] = hour
+        hours.append(row)
+    weekday_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    weekdays = []
+    for index, name in enumerate(weekday_names):
+        vals = [v for v in videos if (dt := local_publish_time(v)) and dt.weekday() == index]
+        row = stat_group(name, vals, total_views)
+        row["weekday"] = index
+        weekdays.append(row)
+    duration_order = ["Under 20s", "20-30s", "30-45s", "45-60s", "60s+", "Unknown length"]
+    duration_rows = ordered_group_rows(videos, duration_bucket, duration_order)
+    age_order = ["First 24h", "1-3 days", "3-7 days", "1-2 weeks", "2+ weeks", "Unknown age"]
+    age_rows = ordered_group_rows(videos, age_bucket, age_order)
+    fastest = sorted(
+        [v for v in videos if (v.get("views_24h_delta") or 0) > 0],
+        key=lambda v: v.get("views_24h_delta") or 0,
+        reverse=True,
+    )[:8]
+    stalled = sorted(
+        [v for v in videos if (v.get("age_hours") or 0) >= 24 and v.get("views_24h_delta") == 0],
+        key=lambda v: v.get("views") or 0,
+        reverse=True,
+    )[:8]
+    underperforming = sorted(
+        [v for v in videos if v.get("outlier_confident") and (v.get("outlier_score") or 0) < 0.5],
+        key=lambda v: v.get("outlier_score") or 0,
+    )[:8]
+    engagement_leaders = sorted(
+        [v for v in videos if (v.get("views") or 0) >= 10],
+        key=lambda v: v.get("engagement_rate") or 0,
+        reverse=True,
+    )[:8]
+    return {
+        "summary": summary,
+        "cadence": posting_cadence(videos),
+        "platforms": grouped_video_stats(videos, lambda v: v.get("platform")),
+        "formats": grouped_video_stats(videos, lambda v: v.get("format_label") or "Unlabeled"),
+        "hours": hours,
+        "weekdays": weekdays,
+        "durations": duration_rows,
+        "ages": age_rows,
+        "momentum": {
+            "fastest_rising": [compact_video(v) for v in fastest],
+            "stalled": [compact_video(v) for v in stalled],
+            "underperforming": [compact_video(v) for v in underperforming],
+            "engagement_leaders": [compact_video(v) for v in engagement_leaders],
+        },
+    }
+
+
+def analytics() -> dict:
+    videos = list_videos()
+    result = video_collection_analytics(videos)
+    pairs = comparisons()
+    yt_views = [pair["youtube"].get("views") or 0 for pair in pairs]
+    tt_views = [pair["tiktok"].get("views") or 0 for pair in pairs]
+    result["cross_platform"] = {
+        "paired_posts": len(pairs),
+        "youtube_wins": sum(1 for pair in pairs if pair.get("winner") == "youtube"),
+        "tiktok_wins": sum(1 for pair in pairs if pair.get("winner") == "tiktok"),
+        "ties": sum(1 for pair in pairs if pair.get("winner") == "tie"),
+        "average_youtube_views": statistics.mean(yt_views) if yt_views else 0,
+        "average_tiktok_views": statistics.mean(tt_views) if tt_views else 0,
+        "combined_views": sum(pair.get("combined_views") or 0 for pair in pairs),
+    }
+    return result
 
 
 def comparisons() -> list[dict]:

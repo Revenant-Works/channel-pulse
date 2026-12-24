@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import database as db
@@ -79,6 +80,39 @@ class TrackerSmokeTests(unittest.TestCase):
         self.assertEqual(response.get_json()["imported"], 1)
         items = self.client.get("/api/calendar").get_json()["items"]
         self.assertEqual(items[0]["format_label"], "Test Story")
+
+    def test_deep_analytics_endpoint_summarizes_tracked_videos(self):
+        channel_id = db.create_channel("youtube", "@sample", "sample")
+        now = datetime.now(timezone.utc)
+        for index in range(3):
+            video_id = db.upsert_video(channel_id, {
+                "platform_video_id": f"sample-{index}",
+                "url": f"https://example.com/watch/{index}",
+                "title": f"Sample video {index}",
+                "caption": "sample caption",
+                "published_at": (now - timedelta(days=index + 1, hours=2)).isoformat(timespec="seconds"),
+                "duration": 25 + index * 8,
+                "format_label": "Compilation clip" if index else "Original story",
+            })
+            db.insert_video_snapshot(video_id, {
+                "views": (index + 1) * 100,
+                "likes": (index + 1) * 8,
+                "comments": index,
+                "shares": index,
+                "saves": 0,
+            })
+        response = self.client.get("/api/analytics")
+        self.assertEqual(response.status_code, 200)
+        analytics = response.get_json()["analytics"]
+        self.assertEqual(analytics["summary"]["count"], 3)
+        self.assertEqual(analytics["summary"]["total_views"], 600)
+        self.assertEqual(len(analytics["hours"]), 24)
+        self.assertEqual(len(analytics["weekdays"]), 7)
+        self.assertIn("fastest_rising", analytics["momentum"])
+        self.assertTrue(any(row["label"] == "Compilation clip" and row["count"] == 2 for row in analytics["formats"]))
+        detail = self.client.get("/api/videos/1").get_json()["video"]
+        self.assertIn("likes_per_1000_views", detail)
+        self.assertIn("channel_view_rank", detail)
 
     def test_oauth_redirect_uri_follows_configured_port(self):
         old_port = os.environ.get("TRACKER_PORT")
